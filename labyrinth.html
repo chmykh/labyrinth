@@ -5,591 +5,636 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Labyrinth</title>
 <style>
-:root{--bg:#f4f4f0;--fg:#222;--fog:#3a3a42;--tile:#fafaf5;--wall:#222;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1b1f;--fg:#eee;--fog:#0c0c0e;--tile:#4a4a52;--wall:#f2f2f2}}
-:root[data-theme="dark"]{--bg:#1b1b1f;--fg:#eee;--fog:#0c0c0e;--tile:#4a4a52;--wall:#f2f2f2}
-body{background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;text-align:center;margin:0;padding:12px}
-canvas{max-width:100%;height:auto;border-radius:6px}
-button{font-size:16px;padding:8px 14px;margin:3px}
-#msg{min-height:1.4em;margin:6px}
-#wrap{display:flex;justify-content:center;gap:10px;align-items:flex-start}
-#minis{width:128px;height:396px;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:6px;align-items:center;border:1px solid var(--wall);border-radius:6px;padding:4px;box-sizing:border-box;flex:none}
-#minis canvas{border:1px solid var(--wall);border-radius:3px;max-width:100%}
+:root{--bg:#f4f1ea;--fg:#222;--panel:#fff;--line:#c9c2ad;--btn:#e4dfd0;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1d22;--fg:#eee;--panel:#262932;--line:#444;--btn:#3a3e4a}}
+:root[data-theme="dark"]{--bg:#1b1d22;--fg:#eee;--panel:#262932;--line:#444;--btn:#3a3e4a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+#app{display:flex;gap:16px;justify-content:center;align-items:flex-start;padding:16px;flex-wrap:wrap}
+/* Left panel with miniatures: scrolls vertically only, never horizontally */
+#panel{width:170px;height:480px;overflow-y:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+#list{position:relative;padding:10px 0 10px 28px;display:flex;flex-direction:column;gap:16px}
+.item{display:flex;align-items:center;gap:4px}
+.item canvas{display:block;cursor:grab}
+.item button{width:22px;height:22px;padding:0;cursor:pointer}
+.ghost{position:fixed;pointer-events:none;opacity:.75;z-index:10}
+#center{display:flex;flex-direction:column;align-items:center;gap:8px}
+#board{touch-action:none;cursor:grab;max-width:100%;height:auto;border:2px solid var(--line);border-radius:4px}
+#keys{height:26px;display:flex;gap:6px;align-items:center}
+.sw{width:18px;height:18px;border-radius:50%;border:2px solid var(--fg)}
+#msg{min-height:20px;font-size:14px}
+button{background:var(--btn);color:var(--fg);border:1px solid var(--line);border-radius:4px;font-size:15px}
+#pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px);gap:4px}
+#pad button{font-size:20px}
+.row{display:flex;gap:8px}
+.row button{padding:6px 12px;cursor:pointer}
 </style>
 </head>
 <body>
-<h2>Labyrinth</h2>
-<div id="inv"></div>
-<div id="wrap"><div id="minis" title="Earlier maps (before teleports)"></div><canvas id="cv" width="396" height="396"></canvas></div>
-<div id="msg"></div>
-<div>
-<button data-d="0">↑</button><br>
-<button data-d="2">←</button><button data-d="1">↓</button><button data-d="3">→</button>
+<div id="app">
+  <div id="center">
+    <div id="keys"></div>
+    <canvas id="board" width="640" height="500"></canvas>
+    <div class="row"><button id="zin">＋</button><button id="zout">−</button><button id="ctr">Center on me</button><button id="fit">Fit all</button></div>
+    <div id="msg"></div>
+    <div id="pad">
+      <span></span><button data-d="0,-1">▲</button><span></span>
+      <button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button>
+    </div>
+    <div class="row">
+      <button id="newBtn">New game</button>
+      <button id="cheatBtn">Cheat: show map</button>
+    </div>
+  </div>
 </div>
-<button id="new">New game</button>
-<button id="cheat">Cheat: show/hide map</button>
+
 <script>
-// ---- Constants ----
-const N = 5, S = 80;
-const COLORS = ['#e53935', '#1e88e5', '#43a047'];
-const DIRS = [[-1,0],[0,1],[1,0],[0,-1]]; // up, down? see keys below
-// Directions: 0=up, 1=down, 2=left, 3=right
-const MOVES = [[-1,0],[1,0],[0,-1],[0,1]];
+'use strict';
+// ---------- Constants ----------
+const N = 5;                 // board is N x N tiles
+const T = 44;                // tile size (px) on the main view
+const MT = 12;               // tile size (px) in miniatures
+const VIEW = 9;              // main view is 9 x 9 tiles
+const COLORS = ['#d63a3a', '#2f6fdb', '#2a9d4a'];   // key / door colours
+const KEYS = { ArrowRight:[1,0], ArrowLeft:[-1,0], ArrowDown:[0,1], ArrowUp:[0,-1] };
 
+// ---------- Small helpers ----------
 const rnd = n => Math.floor(Math.random() * n);
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const ek = (a, b) => Math.min(a, b) + '-' + Math.max(a, b); // edge key between tiles a,b
-
-let G; // game state
-
-// ---- Generation ----
-// ---- Constructive generator ----
-// Idea: cut the board into 7 irregular regions chained start -> finish.
-// Each border between consecutive regions is sealed with walls, except for ONE
-// crossing: either a colored door or a teleport. So every door/teleport is essential.
-function nbrs(i) {
-  const r = Math.floor(i / N), c = i % N, o = [];
-  if (r > 0) o.push(i - N); if (r < N - 1) o.push(i + N);
-  if (c > 0) o.push(i - 1); if (c < N - 1) o.push(i + 1);
-  return o;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; }
+const cellXY = c => ({ x: c % N, y: Math.floor(c / N) });
+const cellId = (x, y) => y * N + x;
+const edgeId = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);   // edge between two cells
+function neighbors(c){
+  const {x,y} = cellXY(c), r = [];
+  if (x > 0) r.push(c-1); if (x < N-1) r.push(c+1);
+  if (y > 0) r.push(c-N); if (y < N-1) r.push(c+N);
+  return r;
 }
 
-// New skeleton: 6 regions. Pre-doors, then T1 and T2 (forward teleports), T3 returns to T1's tile.
-// The finish sits behind a door D* whose key lies in the last region, so the player must come back via T3.
-// Teleports form a cycle: T1 -> T2 -> T3 -> T1. Landing on a teleport tile does not trigger it.
-function tryBuild() {
-  const R = 6, region = Array(N * N).fill(-1);
-  shuffle([...Array(N * N).keys()]).slice(0, R).forEach((s, k) => region[s] = k);
-  let left = N * N - R;
-  while (left > 0) {
-    for (let k = 0; k < R && left > 0; k++) {
-      const cand = [];
-      for (let i = 0; i < N * N; i++) if (region[i] === k) for (const j of nbrs(i)) if (region[j] < 0) cand.push(j);
-      if (cand.length) { region[cand[rnd(cand.length)]] = k; left--; }
-    }
+// ---------- Labyrinth generation (spec section 10) ----------
+// Perfect maze by loop-erased random walks (Wilson's algorithm).
+function makeMaze(){
+  const inTree = Array(N*N).fill(false), next = Array(N*N).fill(-1), edges = new Set();
+  inTree[rnd(N*N)] = true;
+  for (let s = 0; s < N*N; s++){
+    let u = s;
+    while (!inTree[u]){ const nb = neighbors(u); next[u] = nb[rnd(nb.length)]; u = next[u]; }
+    u = s;
+    while (!inTree[u]){ edges.add(edgeId(u, next[u])); inTree[u] = true; u = next[u]; }
   }
-  const shared = (a, b) => {
-    const out = [];
-    for (let i = 0; i < N * N; i++) if (region[i] === a) for (const j of nbrs(i)) if (region[j] === b) out.push(ek(i, j));
-    return out;
-  };
-  // Slots describe the chain of regions; door >= 0 is a door color, -1 is a teleport crossing
-  const perm = shuffle([0, 1, 2]), cStar = perm[0], extra = [perm[1], perm[2]];
-  const p = rnd(3); // how many extra doors come before the teleports (the rest come after D*)
-  const slots = [{ par: -1, door: -1 }];
-  for (let j = 0; j < p; j++) slots.push({ par: slots.length - 1, door: extra[j] });
-  slots.push({ par: p, door: -1 });      // slot p+1: reached by T1
-  slots.push({ par: p + 1, door: -1 });  // slot p+2: reached by T2, holds T3 and the key for D*
-  slots.push({ par: p, door: cStar });   // slot p+3: D*, next to T1's region
-  for (let k = p; k < 2; k++) slots.push({ par: slots.length - 1, door: extra[k] });
-  const reg = [rnd(R)], used = new Set(reg);
-  for (let i = 1; i < slots.length; i++) {
-    let opts = [...Array(R).keys()].filter(x => !used.has(x));
-    if (slots[i].door >= 0) opts = opts.filter(x => shared(reg[slots[i].par], x).length);
-    if (!opts.length) return null;
-    const x = opts[rnd(opts.length)]; reg.push(x); used.add(x);
-  }
-  const edges = {};
-  for (let i = 0; i < N * N; i++) for (const j of nbrs(i)) if (j > i) edges[ek(i, j)] = region[i] === region[j] ? 'open' : 'wall';
-  slots.forEach((s, i) => { if (s.door >= 0) { const sh = shared(reg[s.par], reg[i]); edges[sh[rnd(sh.length)]] = s.door; } });
-  shuffle(Object.keys(edges).filter(k => edges[k] === 'open')).slice(0, rnd(3)).forEach(k => edges[k] = 'wall');
-  const tiles = Array(N * N).fill(null).map(() => ({ type: 'empty' })), taken = new Set();
-  const pick = rg => {
-    const f = [];
-    for (let i = 0; i < N * N; i++) if ((rg < 0 || region[i] === rg) && !taken.has(i)) f.push(i);
-    if (!f.length) return -1;
-    const t = f[rnd(f.length)]; taken.add(t); return t;
-  };
-  const start = pick(reg[0]), finish = pick(reg[slots.length - 1]);
-  const t1 = pick(reg[p]), t2 = pick(reg[p + 1]), t3 = pick(reg[p + 2]);
-  if ([start, finish, t1, t2, t3].some(x => x < 0)) return null;
-  tiles[t1] = { type: 'tele', dest: t2 };
-  tiles[t2] = { type: 'tele', dest: t3 };
-  tiles[t3] = { type: 'tele', dest: t1 };
-  for (let i = 1; i < slots.length; i++) if (slots[i].door >= 0) {
-    const from = i === p + 3 ? p + 2 : rnd(i); // D* key in the last chain region; others in any earlier region
-    const k = pick(reg[from]); if (k < 0) return null;
-    tiles[k] = { type: 'key', color: slots[i].door };
-  }
-  for (const icon of ['🌸', '🌲', '🪨']) { const d = pick(-1); if (d < 0) return null; tiles[d] = { type: 'deco', icon }; }
-  return { edges, tiles, start, finish };
+  return edges;
 }
-
-function tryBuildOld() {
-  const R = 7, region = Array(N * N).fill(-1);
-  // 1. Grow 7 random regions from random seeds, one tile at a time in turn
-  shuffle([...Array(N * N).keys()]).slice(0, R).forEach((s, k) => region[s] = k);
-  let left = N * N - R;
-  while (left > 0) {
-    for (let k = 0; k < R && left > 0; k++) {
-      const cand = [];
-      for (let i = 0; i < N * N; i++) if (region[i] === k) for (const j of nbrs(i)) if (region[j] < 0) cand.push(j);
-      if (cand.length) { region[cand[rnd(cand.length)]] = k; left--; }
-    }
-  }
-  const shared = (a, b) => {
-    const out = [];
-    for (let i = 0; i < N * N; i++) if (region[i] === a) for (const j of nbrs(i)) if (region[j] === b) out.push(ek(i, j));
-    return out;
-  };
-  // 2. Random order of the 6 crossings: 3 doors (colors 0-2) and 3 teleports
-  const types = shuffle(['0', '1', '2', 't', 't', 't']);
-  const order = [rnd(R)], used = new Set(order);
-  for (let i = 0; i < 6; i++) {
-    let opts = [...Array(R).keys()].filter(x => !used.has(x));
-    if (types[i] !== 't') opts = opts.filter(x => shared(order[i], x).length); // doors need a common border
-    if (!opts.length) return null;
-    const nx = opts[rnd(opts.length)];
-    order.push(nx); used.add(nx);
-  }
-  // 3. Walls on every border between different regions, then open one door per door-crossing
-  const edges = {};
-  for (let i = 0; i < N * N; i++) for (const j of nbrs(i)) if (j > i) edges[ek(i, j)] = region[i] === region[j] ? 'open' : 'wall';
-  for (let i = 0; i < 6; i++) if (types[i] !== 't') {
-    const s = shared(order[i], order[i + 1]);
-    edges[s[rnd(s.length)]] = +types[i];
-  }
-  // 4. A few extra random walls inside regions (the final check rejects bad ones)
-  const open = Object.keys(edges).filter(k => edges[k] === 'open');
-  shuffle(open).slice(0, rnd(3)).forEach(k => edges[k] = 'wall');
-  // 5. Place things
-  const tiles = Array(N * N).fill(null).map(() => ({ type: 'empty' })), taken = new Set();
-  const pick = reg => {
-    const f = [];
-    for (let i = 0; i < N * N; i++) if ((reg < 0 || region[i] === reg) && !taken.has(i)) f.push(i);
-    if (!f.length) return -1;
-    const t = f[rnd(f.length)]; taken.add(t); return t;
-  };
-  const start = pick(order[0]), finish = pick(order[6]), teles = [];
-  for (let i = 0; i < 6; i++) {
-    if (types[i] === 't') {
-      const t = pick(order[i]); if (t < 0) return null;
-      teles.push({ t, to: order[i + 1] });
-    } else {
-      const k = pick(order[rnd(i + 1)]); // key lies in this region or an earlier one
-      if (k < 0) return null;
-      tiles[k] = { type: 'key', color: +types[i] };
-    }
-  }
-  for (const { t, to } of teles) {
-    const c = [];
-    for (let i = 0; i < N * N; i++) if (region[i] === to && !teles.some(x => x.t === i)) c.push(i);
-    if (!c.length) return null;
-    tiles[t] = { type: 'tele', dest: c[rnd(c.length)] };
-  }
-  for (const icon of ['🌸', '🌲', '🪨']) { const d = pick(-1); if (d < 0) return null; tiles[d] = { type: 'deco', icon }; }
-  return { edges, tiles, start, finish };
+// Type of the boundary leaving cell (x,y) in direction (dx,dy): 'wall', 'free' or 'door0..2'.
+function edgeType(L, x, y, dx, dy){
+  const nx = x+dx, ny = y+dy;
+  if (nx<0 || ny<0 || nx>=N || ny>=N) return 'wall';     // outer edge acts as a wall
+  const k = edgeId(cellId(x,y), cellId(nx,ny));
+  if (L.doors.has(k)) return 'door' + L.doors.get(k);
+  return L.passages.has(k) ? 'free' : 'wall';
 }
-
-// Solvable, but not without any one key, and not without any one teleport
-function strictOK(g) {
-  if (!solvable(g)) return false;
-  for (let c = 0; c < 3; c++) {
-    const t = g.tiles.map(x => x.type === 'key' && x.color === c ? { type: 'empty' } : x);
-    if (solvable({ ...g, tiles: t })) return false;
-  }
-  for (let i = 0; i < N * N; i++) if (g.tiles[i].type === 'tele') {
-    const t = g.tiles.slice(); t[i] = { type: 'block' };
-    if (solvable({ ...g, tiles: t })) return false;
-  }
-  return true;
-}
-
-function generateLegacy() {
-  for (let n = 0; n < 5000; n++) {
-    const g = tryBuild();
-    if (g && strictOK(g)) { return g; }
-  }
-  return generateOld(); // safety net, should not happen
-}
-
-function generateOld() {
-  while (true) {
-    // all 40 internal edges
-    const list = [];
-    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-      const i = r * N + c;
-      if (c < N - 1) list.push(ek(i, i + 1));
-      if (r < N - 1) list.push(ek(i, i + N));
-    }
-    shuffle(list);
-    const edges = {}; // 'open' | 'wall' | color index
-    list.forEach(k => edges[k] = 'open');
-    for (let i = 0; i < 3; i++) edges[list[i]] = i;           // 3 doors, one per color
-    const walls = 5 + rnd(11);
-    for (let i = 3; i < 3 + walls; i++) edges[list[i]] = 'wall';
-
-    // tile placement: 12 distinct tiles
-    const t = shuffle([...Array(N * N).keys()]);
-    const tiles = Array(N * N).fill(null).map(() => ({ type: 'empty' }));
-    const start = t[0], finish = t[1];
-    for (let i = 0; i < 3; i++) tiles[t[2 + i]] = { type: 'key', color: i };
-    const tele = [t[5], t[6], t[7]];
-    for (let i = 8; i < 11; i++) tiles[t[i]] = { type: 'deco', icon: ['🌸', '🌲', '🪨'][i - 8] };
-    const nonTele = [...Array(N * N).keys()].filter(i => !tele.includes(i));
-    tele.forEach(i => tiles[i] = { type: 'tele', dest: nonTele[rnd(nonTele.length)] });
-
-    const g = { edges, tiles, start, finish };
-    if (solvable(g)) return g;
-  }
-}
-
-// One step of movement logic, shared by the game and the solver.
-// Returns null if blocked, else {pos, mask}
-function step(g, pos, mask, d) {
-  const r = Math.floor(pos / N) + MOVES[d][0], c = pos % N + MOVES[d][1];
-  if (r < 0 || r >= N || c < 0 || c >= N) return null;
-  const to = r * N + c, e = g.edges[ek(pos, to)];
-  if (e === 'wall' || g.tiles[to].type === 'block') return null; // 'block' is only used by the generator's checks
-  if (typeof e === 'number' && !(mask & (1 << e))) return null;
-  let p = to;
-  if (g.tiles[p].type === 'tele') p = g.tiles[p].dest;
-  if (g.tiles[p].type === 'key') mask |= 1 << g.tiles[p].color;
-  return { pos: p, mask };
-}
-
-// Breadth-first search over (position, keys held)
-function solvable(g) {
-  const seen = new Set(), q = [{ pos: g.start, mask: 0 }];
-  seen.add(g.start * 8);
-  while (q.length) {
-    const s = q.shift();
-    if (s.pos === g.finish) return true;
-    for (let d = 0; d < 4; d++) {
-      const n = step(g, s.pos, s.mask, d);
-      if (n && !seen.has(n.pos * 8 + n.mask)) { seen.add(n.pos * 8 + n.mask); q.push(n); }
+// Can the finish be reached (position + keys held, teleports included)?
+function solvable(L){
+  const seen = new Set(), stack = [[L.start, 0]];
+  seen.add(L.start + ',0');
+  while (stack.length){
+    const [c, mask] = stack.pop(), {x,y} = cellXY(c);
+    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const t = edgeType(L, x, y, dx, dy);
+      if (t === 'wall') continue;
+      if (t[0] === 'd' && !((mask >> +t.slice(4)) & 1)) continue;
+      const n = cellId(x+dx, y+dy), tile = L.tiles[n];
+      if (n === L.finish) return true;
+      let nm = mask, nc = n;
+      if (tile.t === 'key') nm |= 1 << tile.c;
+      if (tile.t === 'tele') nc = L.teles[(tile.i + 1) % 3];   // landing does not trigger
+      const key = nc + ',' + nm;
+      if (!seen.has(key)){ seen.add(key); stack.push([nc, nm]); }
     }
   }
   return false;
 }
-
-// ---- Maze-based generator ----
-function randomMaze() { // loop-erased random walks: uniform random spanning tree
-  const inTree = new Set([rnd(N * N)]), open = new Set();
-  for (const st of shuffle([...Array(N * N).keys()])) {
-    if (inTree.has(st)) continue;
-    const next = {}; let u = st;
-    while (!inTree.has(u)) { const nb = nbrs(u); next[u] = nb[rnd(nb.length)]; u = next[u]; } // overwriting erases loops
-    u = st;
-    while (!inTree.has(u)) { open.add(ek(u, next[u])); inTree.add(u); u = next[u]; }
-  }
-  return open;
-}
-function bfsDist(edges, s) { // walking distance over non-wall edges (doors count as passable)
-  const d = Array(N * N).fill(-1), q = [s]; d[s] = 0;
-  while (q.length) { const u = q.shift(); for (const v of nbrs(u)) if (d[v] < 0 && edges[ek(u, v)] !== 'wall') { d[v] = d[u] + 1; q.push(v); } }
-  return d;
-}
-function sideOf(edges, s, cut) { // tiles reachable from s without using edge `cut`
-  const seen = new Set([s]), q = [s];
-  while (q.length) { const u = q.shift(); for (const v of nbrs(u)) { const k = ek(u, v); if (k !== cut && edges[k] !== 'wall' && !seen.has(v)) { seen.add(v); q.push(v); } } }
-  return seen;
-}
-
-function tryMaze() {
-  const all = [...Array(N * N).keys()];
-  // 1. perfect maze (no walls removed, so the maze has no loops)
-  const open = randomMaze(), edges = {};
-  for (const i of all) for (const j of nbrs(i)) if (j > i) edges[ek(i, j)] = open.has(ek(i, j)) ? 'open' : 'wall';
-  // 2. start, far finish, and 3 doors on bridges that separate them (nested, nearest to start first)
-  const start = rnd(N * N), d0 = bfsDist(edges, start), far = all.filter(i => d0[i] >= 6 && nbrs(i).filter(j => edges[ek(i, j)] !== 'wall').length === 1); // finish: a dead end (3 walls, the board edge counts as a wall)
-  if (!far.length) return null;
-  const finish = far[rnd(far.length)];
-  const cuts = Object.keys(edges).filter(k => edges[k] === 'open' && !sideOf(edges, start, k).has(finish));
-  if (cuts.length < 3) return null;
-  const doors = shuffle(cuts).slice(0, 3).sort((a, b) => sideOf(edges, start, a).size - sideOf(edges, start, b).size);
-  const perm = shuffle([0, 1, 2]);
-  doors.forEach((k, i) => edges[k] = perm[i]);
-  // req[t] = bit mask of door colors that lie between the start and tile t
-  const req = Array(N * N).fill(0);
-  doors.forEach((k, i) => { const side = sideOf(edges, start, k); all.forEach(t => { if (!side.has(t)) req[t] |= 1 << perm[i]; }); });
-  // 3. keys: each on the start side of its own door, so it can be found before it is needed
-  const tiles = all.map(() => ({ type: 'empty' })), taken = new Set([start, finish]);
-  for (let i = 0; i < 3; i++) {
-    const c = perm[i], cand = all.filter(t => !taken.has(t) && !(req[t] & (1 << c)));
-    if (!cand.length) return null;
-    const t = cand[rnd(cand.length)]; taken.add(t); tiles[t] = { type: 'key', color: c };
-  }
-  // 4. teleport cycle T1 -> T2 -> T3 -> T1 on 3 completely random free tiles (a teleport may skip a door)
-  const tp = shuffle(all.filter(t => !taken.has(t))).slice(0, 3);
-  tp.forEach((t, i) => { taken.add(t); tiles[t] = { type: 'tele', dest: tp[(i + 1) % 3] }; });
-  // 5. decorations
-  for (const icon of ['🌸', '🌲', '🪨']) {
-    const f = all.filter(t => !taken.has(t)), t = f[rnd(f.length)]; taken.add(t); tiles[t] = { type: 'deco', icon };
-  }
-  // 6. safety net: must be solvable (keys may now be skippable via teleports, so no "key needed" check)
-  const g = { edges, tiles, start, finish };
-  return solvable(g) ? g : null;
-}
-
-function generate() {
-  for (let n = 0; n < 3000; n++) {
-    const g = tryMaze();
-    if (g) { return g; }
-  }
-  return generateLegacy(); // safety net, should not happen
-}
-
-// ---- Game ----
-// The player never sees board coordinates. Everything known is stored in a "frame"
-// with coordinates relative to where the frame started. A teleport closes the frame
-// (it becomes a miniature) and starts a new one. Frames are never merged.
-const V = 9, TS = 44, MS = 12; // viewport tiles, tile size (px), miniature tile size (px)
-
-const newFrame = () => ({ tiles: new Map(), edges: new Map(), x: 0, y: 0 });
-const see = (fr, x, y, i) => fr.tiles.set(x + ',' + y, { x, y, i });
-function know(fr, ax, ay, bx, by, e) {
-  const a = ax + ',' + ay, b = bx + ',' + by;
-  fr.edges.set(a < b ? a + '|' + b : b + '|' + a, { ax, ay, bx, by, e });
-}
-
-function newGame() {
-  const g = generate();
-  G = { ...g, pos: g.start, mask: 0, old: [], jumps: 0, cheat: !!(G && G.cheat), fr: newFrame() };
-  see(G.fr, 0, 0, g.start);
-  say('Find the finish (★). Use arrow keys or buttons.');
-  renderMinis(); draw();
-}
-
-function move(d) {
-  const fr = G.fr, dr = MOVES[d][0], dc = MOVES[d][1], nx = fr.x + dc, ny = fr.y + dr;
-  const r = Math.floor(G.pos / N) + dr, c = G.pos % N + dc;
-  if (r < 0 || r >= N || c < 0 || c >= N) { know(fr, fr.x, fr.y, nx, ny, 'wall'); say('A wall.'); draw(); return; }
-  const to = r * N + c, e = G.edges[ek(G.pos, to)];
-  const n = step(G, G.pos, G.mask, d);
-  know(fr, fr.x, fr.y, nx, ny, e); // bumping or passing both reveal this boundary
-  if (!n) { say(e === 'wall' ? 'A wall.' : 'A locked door.'); draw(); return; }
-  fr.x = nx; fr.y = ny; see(fr, nx, ny, to);
-  let text = '';
-  if (G.tiles[G.pos].type === 'key') G.tiles[G.pos].taken = true; // stays on the map, drawn dimmed (testing)
-  if (G.tiles[to].type === 'tele') {
-    text = 'Teleported! ';
-    const id = ++G.jumps; G.old.unshift(snapshot(fr, nx, ny, id)); // old knowledge becomes a self-contained miniature
-    G.fr = newFrame();            // new frame: landing tile is (0,0), nothing else known
-    see(G.fr, 0, 0, n.pos); G.fr.land = id; // this frame starts with the landing of jump #id
-    renderMinis();
-  }
-  if (G.tiles[n.pos].type === 'key' && !G.tiles[n.pos].taken) text += 'Picked up a key. ';
-  G.pos = n.pos; G.mask = n.mask;
-  if (G.pos === G.finish) { G.won = true; text += 'You reached the finish! Keep exploring or click New game.'; }
-  say(text);
-  draw();
-}
-
-function say(t) { document.getElementById('msg').textContent = t; }
-
-// ---- Drawing ----
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
-const css = v => getComputedStyle(document.documentElement).getPropertyValue(v);
-
-function drawEdge(c2, ed, ox, oy, s, lw) {
-  if (ed.e === 'open') return;
-  c2.strokeStyle = ed.e === 'wall' ? css('--wall') : COLORS[ed.e];
-  c2.lineWidth = lw; c2.lineCap = 'round'; c2.beginPath();
-  const pad = s * 0.08;
-  if (ed.ay === ed.by) { const X = ox + Math.max(ed.ax, ed.bx) * s, Y = oy + ed.ay * s; c2.moveTo(X, Y + pad); c2.lineTo(X, Y + s - pad); }
-  else { const Y = oy + Math.max(ed.ay, ed.by) * s, X = ox + ed.ax * s; c2.moveTo(X + pad, Y); c2.lineTo(X + s - pad, Y); }
-  c2.stroke();
-}
-
-function drawTile(c2, t, X, Y) {
-  const tile = G.tiles[t.i], m = TS / 2;
-  c2.fillStyle = css('--tile'); c2.fillRect(X, Y, TS, TS);
-  c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.font = '24px sans-serif'; c2.fillStyle = css('--wall');
-  if (t.i === G.start) c2.fillText('S', X + m, Y + m);
-  if (t.i === G.finish) c2.fillText('★', X + m, Y + m);
-  if (tile.type === 'tele') c2.fillText('🌀', X + m, Y + m);
-  if (tile.type === 'deco') c2.fillText(tile.icon, X + m, Y + m);
-  if (tile.type === 'key') {
-    c2.globalAlpha = tile.taken ? 0.35 : 1;
-    c2.fillStyle = COLORS[tile.color];
-    c2.beginPath(); c2.arc(X + m, Y + m, 13, 0, 7); c2.fill();
-    c2.fillStyle = '#fff'; c2.font = 'bold 11px sans-serif'; c2.fillText('key', X + m, Y + m);
-    c2.globalAlpha = 1;
-  }
-}
-
-function draw() {
-  const h = (V - 1) / 2;
-  ctx.fillStyle = css('--fog'); ctx.fillRect(0, 0, V * TS, V * TS);
-  let tiles, edges, cx, cy, ux, uy;
-  if (G.cheat) { // real board, real coordinates, player marked
-    tiles = []; edges = [];
-    for (let i = 0; i < N * N; i++) tiles.push({ x: i % N, y: Math.floor(i / N), i });
-    for (const k in G.edges) {
-      const [a, b] = k.split('-').map(Number);
-      edges.push({ ax: a % N, ay: Math.floor(a / N), bx: b % N, by: Math.floor(b / N), e: G.edges[k] });
+function newLevel(){
+  for (;;){   // repeat until a solvable labyrinth is made
+    const passages = makeMaze(), start = rnd(N*N);
+    const treeN = c => neighbors(c).filter(n => passages.has(edgeId(c, n)));
+    // distances from start along the tree
+    const dist = Array(N*N).fill(-1), par = Array(N*N).fill(-1);
+    dist[start] = 0;
+    const q = [start];
+    while (q.length){ const c = q.shift(); for (const n of treeN(c)) if (dist[n] < 0){ dist[n]=dist[c]+1; par[n]=c; q.push(n); } }
+    // finish: dead end (one open side) at least 6 steps from start
+    const cands = [];
+    for (let c = 0; c < N*N; c++) if (c !== start && treeN(c).length === 1 && dist[c] >= 6) cands.push(c);
+    if (!cands.length) continue;
+    const finish = cands[rnd(cands.length)];
+    // doors: 3 edges on the path start -> finish (each is a bridge)
+    const path = [];
+    for (let c = finish; c !== start; c = par[c]) path.push([par[c], c]);
+    const picked = shuffle(path.slice()).slice(0, 3), cols = shuffle([0,1,2]);
+    const doors = new Map(); picked.forEach((e, j) => doors.set(edgeId(e[0], e[1]), cols[j]));
+    const used = new Set([start, finish]), keyCell = [];
+    let ok = true;
+    for (let j = 0; j < 3 && ok; j++){
+      // cells on the start side of door j
+      const side = new Set([start]), st = [start];
+      while (st.length){ const c = st.pop(); for (const n of treeN(c)) if (!side.has(n) && edgeId(c,n) !== edgeId(picked[j][0], picked[j][1])){ side.add(n); st.push(n); } }
+      const free = [...side].filter(c => !used.has(c));
+      if (!free.length){ ok = false; break; }
+      const c = free[rnd(free.length)]; used.add(c); keyCell[j] = [c, cols[j]];
     }
-    for (let j = 0; j < N; j++) edges.push(
-      { ax: j, ay: 0, bx: j, by: -1, e: 'wall' }, { ax: j, ay: N - 1, bx: j, by: N, e: 'wall' },
-      { ax: 0, ay: j, bx: -1, by: j, e: 'wall' }, { ax: N - 1, ay: j, bx: N, by: j, e: 'wall' });
-    ux = G.pos % N; uy = Math.floor(G.pos / N);
-    cx = ux - G.fr.x; cy = uy - G.fr.y; // real position of the frame's origin tile, so the board sits where the known map is
-  } else { // relative view: the frame's starting tile is fixed in the center, the player moves (no scrolling)
-    tiles = [...G.fr.tiles.values()]; edges = [...G.fr.edges.values()];
-    cx = cy = 0; ux = G.fr.x; uy = G.fr.y;
+    if (!ok) continue;
+    const freeAll = () => shuffle([...Array(N*N).keys()].filter(c => !used.has(c)));
+    const teles = freeAll().slice(0, 3); teles.forEach(c => used.add(c));
+    const decos = freeAll().slice(0, 3); decos.forEach(c => used.add(c));
+    // true tiles
+    const tiles = Array.from({length: N*N}, () => ({ t: 'empty' }));
+    tiles[start] = { t: 'start' }; tiles[finish] = { t: 'finish' };
+    keyCell.forEach(([c, col]) => tiles[c] = { t: 'key', c: col });
+    teles.forEach((c, i) => tiles[c] = { t: 'tele', i });
+    decos.forEach((c, i) => tiles[c] = { t: 'deco', v: i });
+    const L = { passages, doors, start, finish, tiles, teles };
+    if (solvable(L)) return L;
   }
-  const ox = (h - cx) * TS, oy = (h - cy) * TS;
-  for (const t of tiles) drawTile(ctx, t, ox + t.x * TS, oy + t.y * TS);
-  for (const ed of edges) drawEdge(ctx, ed, ox, oy, TS, 6);
-  ctx.strokeStyle = '#fbc02d'; ctx.lineWidth = 4;
-  ctx.strokeRect(ox + ux * TS + 2, oy + uy * TS + 2, TS - 4, TS - 4);
-  const inv = COLORS.map((c, i) => (G.mask & (1 << i)) ? `<span style="color:${c}">■ key</span>` : '').join(' ');
-  document.getElementById('inv').innerHTML = 'Keys: ' + (inv.trim() || 'none');
 }
 
-// ---- Miniatures ----
-// A miniature is plain data: tiles Map "x,y" -> {x, y, a: appearance, mark: teleport used}
-// and edges Map (same format as a frame). Appearance codes: S start, F finish, T teleport,
-// D+icon decoration, K+color key, E empty. It is frozen at teleport time and can be merged.
-function appear(i) {
-  const t = G.tiles[i];
-  if (i === G.start) return 'S';
-  if (i === G.finish) return 'F';
-  if (t.type === 'tele') return 'T';
-  if (t.type === 'deco') return 'D' + t.icon;
-  if (t.type === 'key') return 'K' + t.color;
-  return 'E';
+// ---------- Game state ----------
+let G;                 // the true labyrinth
+let pos, center, p;    // true position; true cell of the frame centre; position relative to centre
+let K;                 // current knowledge {tiles, edges} in coordinates relative to the centre
+let keys;              // key colours held
+let pieces, jumps, nextId;  // saved maps, teleport jumps, next leaf id. The live map is K (K.ox, K.oy = its world position)
+let drag = null;       // map being dragged
+let cam, zoom;         // camera: world point in the middle of the screen, pixels per tile
+let cheat = false;
+
+// Frozen appearance of a true tile (what the player remembers)
+function frozen(a){
+  if (a.t === 'deco') return { t:'deco', v:a.v };
+  if (a.t === 'key')  return { t:'key', c:a.c, dim:false };
+  return { t: a.t };
 }
-function snapshot(fr, ex, ey, id) {
-  const tiles = new Map();
-  for (const [k, t] of fr.tiles) tiles.set(k, { x: t.x, y: t.y, a: appear(t.i),
-    outs: t.x === ex && t.y === ey ? [id] : [],                 // jump that left from this tile
-    ins: t.x === 0 && t.y === 0 && fr.land ? [fr.land] : []     // jump that landed on this tile
-  });
-  return { tiles, edges: new Map(fr.edges) };
+function sameTile(a, b){
+  if (a.t !== b.t) return false;                 // any two teleports are equal
+  if (a.t === 'deco') return a.v === b.v;
+  if (a.t === 'key')  return a.c === b.c;        // collected key still counts as key
+  return true;
+}
+function edgeKey(x, y, dx, dy){   // canonical key of the boundary: "x,y,0" = right of tile, "x,y,1" = below tile
+  if (dx === 1)  return x + ',' + y + ',0';
+  if (dx === -1) return (x-1) + ',' + y + ',0';
+  if (dy === 1)  return x + ',' + y + ',1';
+  return x + ',' + (y-1) + ',1';
 }
 
-// Merge A (dragged) into B (target): tile (ax,ay) of A is laid over tile (bx,by) of B.
-// Returns {tiles, edges} or {err}.
-function mergeMinis(A, B, ax, ay, bx, by) {
-  const sx = bx - ax, sy = by - ay;
-  const tiles = new Map(B.tiles), edges = new Map(B.edges);
-  for (const t of A.tiles.values()) {
-    const x = t.x + sx, y = t.y + sy, k = x + ',' + y, o = tiles.get(k);
-    if (!o) tiles.set(k, { ...t, x, y });
-    else if (o.a !== t.a) return { err: "Doesn't fit: two different tiles overlap." };
-    else tiles.set(k, { ...o, outs: [...o.outs, ...t.outs], ins: [...o.ins, ...t.ins] });
+function newGame(){
+  G = newLevel();
+  pos = cellXY(G.start); center = { ...pos }; p = { x:0, y:0 };
+  K = { id: 1, tiles: { '0,0': frozen(G.tiles[G.start]) }, edges: {}, ox: 0, oy: 0, members: { 1: [0, 0] }, parts: null };
+  keys = new Set(); pieces = []; jumps = []; nextId = 2; drag = null; cam = { x: .5, y: .5 }; zoom = 44; anim = null;
+  say(''); renderAll();
+}
+
+// ---------- Moving (spec section 3) ----------
+function move(dx, dy){
+  const t = edgeType(G, pos.x, pos.y, dx, dy);
+  K.edges[edgeKey(p.x, p.y, dx, dy)] = t;                 // boundary becomes known either way
+  if (t === 'wall' || (t[0] === 'd' && !keys.has(+t.slice(4)))){ say('Blocked.'); renderAll(); return; }
+  pos = { x: pos.x+dx, y: pos.y+dy }; p = { x: p.x+dx, y: p.y+dy };
+  const tile = G.tiles[cellId(pos.x, pos.y)], pk = p.x + ',' + p.y, old = K.tiles[pk];
+  let a = frozen(tile);
+  if (old && old.used) a.used = true;
+  if (tile.t === 'key'){ keys.add(tile.c); a.dim = true; }   // dimmed once collected (hidden while standing on it)
+  K.tiles[pk] = a;
+  say(tile.t === 'finish' ? 'You reached the finish! Press New game to play again.' : '');
+  if (tile.t === 'tele') teleport(tile.i); else followPlayer();
+  renderAll();
+}
+
+// Teleport: the live map stays behind as a piece; the new live frame starts on a blank spot
+function teleport(i){
+  K.tiles[p.x + ',' + p.y].used = true;
+  const old = K, off = old.members[old.id], from = { x: p.x - off[0], y: p.y - off[1] };   // jump start, in the old leaf's own coordinates
+  pieces.push(old);
+  const spot = pickSpot(), id = nextId++;
+  const c = G.teles[(i + 1) % 3];
+  pos = cellXY(c); center = { ...pos }; p = { x:0, y:0 };
+  K = { id, tiles: { '0,0': { t:'tele' } }, edges: {}, ox: spot.x, oy: spot.y, members: { [id]: [0, 0] }, parts: null };   // landing does not trigger the teleport
+  jumps.push({ fl: old.id, fx: from.x, fy: from.y, tl: id, tx: 0, ty: 0 });   // for the arrows (next step)
+  flyTo(K.ox + .5, K.oy + .5, 700);
+  say('Teleported! Your map stays behind as a piece of paper.');
+}
+
+// ---------- Hand-drawn graphics: everything is generated at runtime (no image files) ----------
+const INK = '#1e2a48';
+// Seeded random numbers: the same tile or wall always gets the same wobble
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed){
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+// Wobbly polyline: points are pushed sideways by a smooth random wave; optional fill colour
+function wpoly(c, pts, closed, amp, seed, fill){
+  const r = rng(seed), p1 = r()*6, p2 = r()*6, m = closed ? pts.length : pts.length - 1;
+  let first = true;
+  c.beginPath();
+  for (let s = 0; s < m; s++){
+    const a = pts[s], b = pts[(s+1) % pts.length], len = Math.hypot(b[0]-a[0], b[1]-a[1]) || 1;
+    const nx = -(b[1]-a[1]) / len, ny = (b[0]-a[0]) / len, n = Math.max(3, Math.round(len / 6));
+    for (let i = s ? 1 : 0; i <= n; i++){
+      const t = i / n, o = amp * (Math.sin(t*4 + p1 + s)*.6 + Math.sin(t*9 + p2 + s)*.4);
+      const x = a[0] + (b[0]-a[0])*t + nx*o, y = a[1] + (b[1]-a[1])*t + ny*o;
+      if (first) c.moveTo(x, y); else c.lineTo(x, y);
+      first = false;
+    }
   }
-  for (const e of A.edges.values()) {
-    const n = { ax: e.ax + sx, ay: e.ay + sy, bx: e.bx + sx, by: e.by + sy, e: e.e };
-    const p = n.ax + ',' + n.ay, q = n.bx + ',' + n.by, k = p < q ? p + '|' + q : q + '|' + p, o = edges.get(k);
-    if (o && o.e !== n.e) return { err: "Doesn't fit: a wall, door or passage conflicts." };
-    if (!o) edges.set(k, n);
+  if (fill){ c.fillStyle = fill; c.fill(); }
+  c.stroke();
+}
+function ell(cx, cy, rx, ry, n){   // ellipse points, overshooting the start a little like a real pen
+  const pts = [];
+  for (let i = 0; i <= n + 1; i++){ const a = i / n * Math.PI * 2 + .5; pts.push([cx + Math.cos(a)*rx, cy + Math.sin(a)*ry]); }
+  return pts;
+}
+function pen(c, col, w){ c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; }
+
+// Notebook paper: gray-white, rough texture, pale blue grid. Drawn once and reused.
+let paper = null;
+function makePaper(size, cell){
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const c = cv.getContext('2d'), r = rng(12345);
+  c.fillStyle = '#e6e6e1'; c.fillRect(0, 0, size, size);
+  for (let i = 0; i < 400; i++){   // mottled blotches
+    c.fillStyle = 'rgba(' + (r() < .5 ? '255,255,255' : '120,120,110') + ',' + (.015 + r()*.025) + ')';
+    c.beginPath(); c.arc(r()*size, r()*size, 3 + r()*14, 0, 7); c.fill();
   }
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const t of tiles.values()) { x0 = Math.min(x0, t.x); x1 = Math.max(x1, t.x); y0 = Math.min(y0, t.y); y1 = Math.max(y1, t.y); }
-  if (x1 - x0 + 1 > N || y1 - y0 + 1 > N) return { err: "Doesn't fit: the result would be larger than the board." };
+  for (let i = 0; i < 9000; i++){   // grain
+    c.fillStyle = 'rgba(' + (r() < .5 ? '60,60,50' : '255,255,255') + ',' + (r()*.18) + ')';
+    c.fillRect(r()*size, r()*size, 1, r() < .2 ? 2 : 1);
+  }
+  pen(c, 'rgba(90,90,80,.13)', .6);   // paper fibres
+  for (let i = 0; i < 260; i++){
+    const x = r()*size, y = r()*size, a = r()*6.3, l = 4 + r()*10;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a)*l, y + Math.sin(a)*l); c.stroke();
+  }
+  return cv;
+}
+
+// --- Icons (u = icon radius, w = pen width, sd = seed) ---
+function kitten(c, cx, cy, u, w, sd){
+  const A = Math.max(.3, u*.05), fur = '#ffd9a8'; pen(c, INK, w);
+  wpoly(c, [[cx-u*.95, cy-u*.1], [cx-u*.8, cy-u*1.25], [cx-u*.2, cy-u*.75]], true, A, sd+1, fur);   // ears
+  wpoly(c, [[cx+u*.95, cy-u*.1], [cx+u*.8, cy-u*1.25], [cx+u*.2, cy-u*.75]], true, A, sd+2, fur);
+  wpoly(c, ell(cx, cy, u, u*.85, 14), false, A, sd+3, fur);                                       // head
+  c.fillStyle = INK;
+  for (const s of [-1, 1]){ c.beginPath(); c.arc(cx + s*u*.4, cy - u*.1, Math.max(.8, u*.11), 0, 7); c.fill(); }
+  wpoly(c, [[cx-u*.12, cy+u*.12], [cx+u*.12, cy+u*.12], [cx, cy+u*.28]], true, A*.5, sd+4, '#f48fb1');   // nose
+  if (u > 8){
+    pen(c, INK, Math.max(.8, w*.6));
+    for (const s of [-1, 1]){
+      wpoly(c, [[cx, cy+u*.28], [cx, cy+u*.4], [cx + s*u*.13, cy+u*.55], [cx + s*u*.3, cy+u*.52], [cx + s*u*.42, cy+u*.38]], false, A*.3, sd+5+s);     // mouth
+      for (const k of [-1, 0, 1]) wpoly(c, [[cx + s*u*.5, cy+u*.25 + k*u*.14], [cx + s*u*1.35, cy+u*.15 + k*u*.3]], false, A*.4, sd+10+k+s*7);   // whiskers
+    }
+  }
+}
+function puppy(c, cx, cy, u, w, sd){
+  const A = Math.max(.3, u*.05); pen(c, INK, w);
+  for (const s of [-1, 1]) wpoly(c, ell(cx + s*u*.95, cy + u*.05, u*.35, u*.7, 10), false, A, sd+s, '#b9855a');   // floppy ears
+  wpoly(c, ell(cx, cy, u*.95, u*.9, 14), false, A, sd+3, '#fff1d6');                                            // head
+  c.fillStyle = INK;
+  for (const s of [-1, 1]){ c.beginPath(); c.arc(cx + s*u*.4, cy - u*.2, Math.max(.8, u*.11), 0, 7); c.fill(); }
+  wpoly(c, ell(cx, cy + u*.2, u*.27, u*.18, 8), false, A*.4, sd+4, INK);                                        // big nose
+  if (u > 8){
+    pen(c, INK, Math.max(.8, w*.6));
+    wpoly(c, [[cx, cy+u*.38], [cx, cy+u*.55]], false, A*.4, sd+5);
+    wpoly(c, [[cx-u*.35, cy+u*.5], [cx, cy+u*.7], [cx+u*.35, cy+u*.5]], false, A*.4, sd+6);                    // smile
+    wpoly(c, ell(cx, cy+u*.8, u*.14, u*.18, 8), false, A*.3, sd+7, '#f48fb1');                                  // tongue
+  }
+}
+function bird(c, cx, cy, u, w, sd){
+  const A = Math.max(.3, u*.05), blue = '#8ccfe8'; pen(c, INK, w);
+  wpoly(c, [[cx-u*.8, cy+u*.2], [cx-u*1.45, cy-u*.15]], false, A, sd+1); wpoly(c, [[cx-u*.8, cy+u*.3], [cx-u*1.45, cy+u*.4]], false, A, sd+2);   // tail
+  wpoly(c, [[cx-u*.05, cy+u*.85], [cx-u*.05, cy+u*1.2]], false, A, sd+3); wpoly(c, [[cx+u*.3, cy+u*.8], [cx+u*.3, cy+u*1.2]], false, A, sd+4);   // legs
+  wpoly(c, ell(cx-u*.1, cy+u*.2, u*.9, u*.65, 14), false, A, sd+5, blue);                                       // body
+  wpoly(c, ell(cx+u*.6, cy-u*.5, u*.45, u*.45, 12), false, A, sd+6, blue);                                      // head
+  wpoly(c, [[cx+u*1.0, cy-u*.62], [cx+u*1.55, cy-u*.45], [cx+u*1.0, cy-u*.3]], true, A*.5, sd+7, '#ff9f43');    // beak
+  c.fillStyle = INK; c.beginPath(); c.arc(cx + u*.72, cy - u*.6, Math.max(.8, u*.1), 0, 7); c.fill();
+  if (u > 8) wpoly(c, [[cx-u*.55, cy+u*.1], [cx-u*.15, cy+u*.5], [cx+u*.3, cy+u*.15]], false, A*.5, sd+8);       // wing
+}
+
+function drawTile(c, S, x, y, a, standing, k){
+  const big = S >= 30, w = Math.max(1, S*.045), cx = x + S/2, cy = y + S/2, u = S*.27, sd = hash(k + a.t), A = Math.max(.3, u*.05);
+                    // uncovered tile = clean, warm paper
+  
+  if (a.t === 'empty'){ const r = rng(sd); c.fillStyle = INK; c.beginPath(); c.arc(cx + (r()-.5)*S*.14, cy + (r()-.5)*S*.14, big ? 2.2 : 1, 0, 7); c.fill(); }   // visited empty tile = pen dot
+  c.save();
+  if (a.t === 'key' && a.dim && !standing) c.globalAlpha = .3;
+  if (a.t === 'start'){
+    c.fillStyle = INK; c.font = 'bold ' + Math.round(S*.6) + 'px "Segoe Print","Bradley Hand","Comic Sans MS",cursive';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('S', cx, cy + 1);
+  } else if (a.t === 'finish'){
+    pen(c, INK, w);
+    if (big){
+      const pts = []; for (let i = 0; i < 10; i++){ const ang = -Math.PI/2 + i*Math.PI/5, rad = i % 2 ? u*.5 : u*1.2; pts.push([cx + rad*Math.cos(ang), cy + rad*Math.sin(ang)]); }
+      wpoly(c, pts, true, A*.5, sd, '#f6c945');
+    } else wpoly(c, ell(cx, cy, u*.8, u*.8, 8), false, .2, sd, '#f6c945');
+  } else if (a.t === 'tele'){
+    pen(c, '#1a8f8f', w*1.2);
+    if (big){ const pts = []; for (let i = 0; i < 38; i++){ const ang = i*.5, rad = u*(.08 + i/38*.95); pts.push([cx + rad*Math.cos(ang), cy + rad*Math.sin(ang)]); } wpoly(c, pts, false, A*.4, sd); }
+    else wpoly(c, ell(cx, cy, u*.8, u*.8, 8), false, .2, sd);
+  } else if (a.t === 'deco'){
+    [kitten, puppy, bird][a.v](c, cx, cy, u, w, sd);
+  } else if (a.t === 'key'){
+    pen(c, INK, w);
+    if (big){
+      wpoly(c, ell(cx - u*.6, cy, u*.55, u*.55, 12), false, A, sd, COLORS[a.c]);
+      wpoly(c, ell(cx - u*.6, cy, u*.2, u*.2, 8), false, A*.3, sd+1);
+      wpoly(c, [[cx - u*.05, cy], [cx + u*1.2, cy]], false, A, sd+2);
+      wpoly(c, [[cx + u*.75, cy], [cx + u*.75, cy + u*.5]], false, A, sd+3);
+      wpoly(c, [[cx + u*1.2, cy], [cx + u*1.2, cy + u*.4]], false, A, sd+4);
+    } else wpoly(c, ell(cx, cy, u*.7, u*.7, 8), false, .2, sd, COLORS[a.c]);
+  }
+  c.restore();
+  if (a.used){   // teleport tile that was used to leave: orange outline
+    const lw = Math.max(2, S*.06);
+    pen(c, '#ff8c00', lw); wpoly(c, [[x+lw, y+lw], [x+S-lw, y+lw], [x+S-lw, y+S-lw], [x+lw, y+S-lw]], true, S*.02, sd + 3);
+  }
+}
+// Draws tiles and boundaries; tile (0,0) has its top-left corner at (ox, oy)
+function drawMap(c, S, ox, oy, tiles, edges, playerKey){
+  const big = S >= 30, A = big ? S*.045 : .5;
+  for (const k in tiles){
+    const [x, y] = k.split(',').map(Number);
+    drawTile(c, S, ox + x*S, oy + y*S, tiles[k], k === playerKey, k);
+  }
+  for (const k in edges){   // walls: ink lines, doors: coloured marker; both slightly wavy
+    const t = edges[k]; if (t === 'free') continue;
+    const [x, y, d] = k.split(',').map(Number), sd = hash(k);
+    const pts = d === 0 ? [[ox + (x+1)*S, oy + y*S], [ox + (x+1)*S, oy + (y+1)*S]] : [[ox + x*S, oy + (y+1)*S], [ox + (x+1)*S, oy + (y+1)*S]];
+    const col = t === 'wall' ? INK : COLORS[+t.slice(4)];
+    pen(c, col, t === 'wall' ? (big ? 3.2 : 1.4) : (big ? 5 : 2.4)); wpoly(c, pts, false, A, sd);
+    if (big){ pen(c, t === 'wall' ? 'rgba(30,42,72,.55)' : 'rgba(255,255,255,.35)', 1.4); wpoly(c, pts, false, A, sd + 7); }   // second pen pass
+  }
+  if (playerKey){   // yellow highlighter box, no icon, so decorations stay visible
+    const [x, y] = playerKey.split(',').map(Number), px = ox + x*S, py = oy + y*S, q = 4;
+    const box = [[px+q, py+q], [px+S-q, py+q], [px+S-q, py+S-q], [px+q, py+S-q]];
+    pen(c, 'rgba(90,68,0,.5)', 7); wpoly(c, box, true, 1, 5);
+    pen(c, '#ffd400', 4); wpoly(c, box, true, 1, 5);
+  }
+}
+// True board in coordinates relative to the frame centre (for the cheat view)
+function trueView(){
+  const tiles = {}, edges = {};
+  for (let c = 0; c < N*N; c++){
+    const {x, y} = cellXY(c), rx = x - center.x, ry = y - center.y;
+    const a = frozen(G.tiles[c]);
+    if (a.t === 'key') a.dim = keys.has(a.c);
+    tiles[rx + ',' + ry] = a;
+    edges[edgeKey(rx, ry, 1, 0)] = edgeType(G, x, y, 1, 0);
+    edges[edgeKey(rx, ry, 0, 1)] = edgeType(G, x, y, 0, 1);
+    if (x === 0) edges[edgeKey(rx, ry, -1, 0)] = 'wall';
+    if (y === 0) edges[edgeKey(rx, ry, 0, -1)] = 'wall';
+  }
   return { tiles, edges };
 }
-
-let drag = null; // {n: miniature index, x, y: grabbed tile}
-function dropMini(si, ti, ax, ay, bx, by) {
-  const r = mergeMinis(G.old[si], G.old[ti], ax, ay, bx, by);
-  if (r.err) { say(r.err); return; }
-  r.parts = si < ti ? [G.old[si], G.old[ti]] : [G.old[ti], G.old[si]]; // remembered so this merge can be undone
-  const pos = ti - (si < ti ? 1 : 0);
-  G.old = G.old.filter((_, i) => i !== si && i !== ti);
-  G.old.splice(pos, 0, r);
-  say('Maps merged.');
-  renderMinis();
+function drawKeys(){
+  const el = document.getElementById('keys');
+  el.innerHTML = 'Keys: ' + ([...keys].sort().map(k => '<span class="sw" style="background:' + COLORS[k] + '"></span>').join('') || '–');
 }
 
-function renderMinis() {
-  const box = document.getElementById('minis');
-  box.innerHTML = '';
-  G.old.forEach((m, n) => {
-    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-    const grow = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
-    for (const t of m.tiles.values()) grow(t.x, t.y);
-    for (const e of m.edges.values()) { grow(e.ax, e.ay); grow(e.bx, e.by); }
-    const c = document.createElement('canvas'), pad = 4;
-    c.width = (x1 - x0 + 1) * MS + 2 * pad; c.height = (y1 - y0 + 1) * MS + 2 * pad;
-    c.draggable = true;
-    c.title = 'Drag a tile onto the matching tile of another map to merge';
-    const c2 = c.getContext('2d'), ox = pad - x0 * MS, oy = pad - y0 * MS;
-    c2.textAlign = 'center'; c2.textBaseline = 'middle';
-    for (const t of m.tiles.values()) {
-      const X = ox + t.x * MS, Y = oy + t.y * MS, cx = X + MS / 2, cy = Y + MS / 2, ch = t.a[0];
-      c2.fillStyle = css('--tile'); c2.fillRect(X, Y, MS, MS);
-      if (ch === 'K' || ch === 'F') { c2.fillStyle = ch === 'F' ? '#fbc02d' : COLORS[+t.a[1]]; c2.beginPath(); c2.arc(cx, cy, 3, 0, 7); c2.fill(); }
-      if (ch === 'T') { c2.strokeStyle = css('--wall'); c2.lineWidth = 1; c2.beginPath(); c2.arc(cx, cy, 3, 0, 7); c2.stroke(); }
-      if (ch === 'D') { c2.font = '10px sans-serif'; c2.fillText(t.a.slice(1), cx, cy + 1); }
-      if (ch === 'S') { c2.fillStyle = css('--wall'); c2.font = 'bold 9px sans-serif'; c2.fillText('S', cx, cy + 1); }
-    }
-    for (const ed of m.edges.values()) drawEdge(c2, ed, ox, oy, MS, 2);
-    c2.strokeStyle = '#ef6c00'; c2.lineWidth = 2;
-    for (const t of m.tiles.values()) if (t.outs.length) c2.strokeRect(ox + t.x * MS + 1, oy + t.y * MS + 1, MS - 2, MS - 2);
-    // pixel position -> tile coordinates of this miniature
-    const cell = e => {
-      const r = c.getBoundingClientRect();
-      return { x: x0 + Math.floor(((e.clientX - r.left) * c.width / r.width - pad) / MS),
-               y: y0 + Math.floor(((e.clientY - r.top) * c.height / r.height - pad) / MS) };
-    };
-    c.ondragstart = e => { drag = { n, ...cell(e) }; e.dataTransfer.setData('text/plain', 'map'); e.dataTransfer.effectAllowed = 'move'; };
-    c.ondragover = e => e.preventDefault();
-    c.ondrop = e => {
-      e.preventDefault();
-      if (!drag || drag.n === n) return;
-      const t = cell(e), d = drag; drag = null;
-      dropMini(d.n, n, d.x, d.y, t.x, t.y);
-    };
-    const w = document.createElement('div'); // canvas + optional undo button
-    w.style.cssText = 'display:flex;align-items:flex-start;gap:2px;line-height:0;max-width:100%';
-    w.appendChild(c);
-    if (m.parts) {
-      const u = document.createElement('button');
-      u.textContent = '↶'; u.title = 'Undo this merge';
-      u.style.cssText = 'padding:0 3px;margin:0;font-size:12px;line-height:16px';
-      u.onclick = () => { G.old.splice(G.old.indexOf(m), 1, ...m.parts); say('Merge undone.'); renderMinis(); };
-      w.appendChild(u);
-    }
-    box.appendChild(w);
-    c._m = m; c._x0 = x0; c._y0 = y0; c._pad = pad;
-  });
-  drawArrows(box);
+// ---------- The world: one big sheet of paper with pan and zoom ----------
+// Every saved map ("piece") and the live frame K sit on this sheet. Positions are in tile units.
+// A piece is {tiles, edges, ox, oy (world position of its tile 0,0), members, parts}.
+const board = document.getElementById('board');
+let anim = null, paperPat = null, panning = null;
+const sx = wx => (wx - cam.x) * zoom + board.width / 2;     // world -> screen
+const sy = wy => (wy - cam.y) * zoom + board.height / 2;
+function bounds(m){
+  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+  for (const k in m.tiles){ const [x, y] = k.split(',').map(Number); a = Math.min(a,x); b = Math.min(b,y); c = Math.max(c,x); d = Math.max(d,y); }
+  return { minX:a, minY:b, w:c-a+1, h:d-b+1 };
 }
-
-// Arrows: one per jump, from the teleport tile that was used to the tile it landed on.
-// The svg lives inside the scrolling list, so it scrolls with the miniatures.
-function drawArrows(box) {
-  box.style.position = 'relative';
-  const outs = {}, ins = {}, br = box.getBoundingClientRect();
-  box.querySelectorAll('canvas').forEach(c => {
-    const r = c.getBoundingClientRect(), k = r.width / c.width;
-    for (const t of c._m.tiles.values()) {
-      const p = { x: r.left - br.left - box.clientLeft + box.scrollLeft + (c._pad + (t.x - c._x0 + 0.5) * MS) * k,
-                  y: r.top - br.top - box.clientTop + box.scrollTop + (c._pad + (t.y - c._y0 + 0.5) * MS) * k };
-      t.outs.forEach(id => outs[id] = p);
-      t.ins.forEach(id => ins[id] = p);
+// Find a blank place for the next landing tile. It never looks at the true jump, so it tells nothing about the board.
+function pickSpot(){
+  const boxes = pieces.map(q => { const b = bounds(q); return [q.ox + b.minX, q.oy + b.minY, q.ox + b.minX + b.w, q.oy + b.minY + b.h]; });
+  for (let d = 6; d < 80; d++){
+    for (let n = 0; n < 24; n++){
+      const t = Math.round((Math.random()*2 - 1) * d), side = Math.floor(Math.random() * 4);
+      const x = K.ox + (side === 0 ? d : side === 1 ? -d : t), y = K.oy + (side === 2 ? d : side === 3 ? -d : t);
+      // the new frame may reach 4 tiles around its landing tile; keep 1 tile spare
+      if (boxes.every(b => x + 6 <= b[0] || x - 5 >= b[2] || y + 6 <= b[1] || y - 5 >= b[3])) return { x, y };
     }
-  });
-  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('width', box.clientWidth - 2); svg.setAttribute('height', box.scrollHeight - 2); // slightly smaller, so the overlay itself never causes scrollbars
-  svg.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none';
-  let html = '<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ab47bc"/></marker></defs>';
-  for (const id in outs) {
-    const a = outs[id], b = ins[id];
-    if (!b) continue; // the latest jump lands on the main board: no arrow
-    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-    if (len < 3) { html += `<circle cx="${a.x + 6}" cy="${a.y}" r="6" fill="none" stroke="#ab47bc" stroke-width="1.2"/>`; continue; }
-    const ux = dx / len, uy = dy / len, x1 = a.x + ux * 5, y1 = a.y + uy * 5, x2 = b.x - ux * 5, y2 = b.y - uy * 5;
-    const cx = (a.x + b.x) / 2 - uy * len * 0.15, cy = (a.y + b.y) / 2 + ux * len * 0.15; // gentle curve
-    html += `<path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#ab47bc" stroke-width="1.2" marker-end="url(#ah)"/>`;
   }
-  svg.innerHTML = html;
-  box.appendChild(svg);
+  return { x: K.ox + 80, y: K.oy };
 }
-window.addEventListener('resize', () => { if (G) renderMinis(); });
+function drawPaper(c, W, H){
+  if (!paperPat) paperPat = c.createPattern(makePaper(512), 'repeat');
+  c.save(); c.translate((W/2 - cam.x*zoom) % 512, (H/2 - cam.y*zoom) % 512);
+  c.fillStyle = paperPat; c.fillRect(-512, -512, W + 1024, H + 1024); c.restore();
+}
+function drawGrid(c, W, H){   // pale blue grid: one cell = one tile
+  const big = zoom >= 30;
+  const x0 = Math.floor(cam.x - W/zoom/2), x1 = Math.ceil(cam.x + W/zoom/2), y0 = Math.floor(cam.y - H/zoom/2), y1 = Math.ceil(cam.y + H/zoom/2);
+  for (let k = x0; k <= x1; k++){
+    const h = hash('v' + k); pen(c, 'rgba(105,150,215,' + (.35 + (h % 20)/100) + ')', 1);
+    if (big) wpoly(c, [[sx(k), 0], [sx(k), H]], false, .6, h); else { c.beginPath(); c.moveTo(sx(k), 0); c.lineTo(sx(k), H); c.stroke(); }
+  }
+  for (let k = y0; k <= y1; k++){
+    const h = hash('h' + k); pen(c, 'rgba(105,150,215,' + (.35 + (h % 20)/100) + ')', 1);
+    if (big) wpoly(c, [[0, sy(k)], [W, sy(k)]], false, .6, h); else { c.beginPath(); c.moveTo(0, sy(k)); c.lineTo(W, sy(k)); c.stroke(); }
+  }
+}
+const undoPos = o => { const b = bounds(o); return [sx(o.ox + b.minX + b.w) + 4, sy(o.oy + b.minY) - 4]; };   // ↶ button: top-right corner
+// ---------- Jump arrows ----------
+// World position of a tile given in a leaf's own coordinates; the leaf may now sit inside a merged map
+function leafPoint(id, x, y){
+  for (const o of [K, ...pieces]) if (o.members[id]) return [sx(o.ox + o.members[id][0] + x + .5), sy(o.oy + o.members[id][1] + y + .5)];
+  return null;
+}
+function head(c, x, y, dx, dy){   // small filled arrowhead with its tip at (x,y)
+  const a = Math.atan2(dy, dx), s = Math.max(6, zoom*.22);
+  c.beginPath(); c.moveTo(x, y); c.lineTo(x - s*Math.cos(a - .45), y - s*Math.sin(a - .45)); c.lineTo(x - s*Math.cos(a + .45), y - s*Math.sin(a + .45)); c.closePath(); c.fill();
+}
+// One thin purple curved arrow per teleport jump: from the used teleport tile to the landing tile
+function drawArrows(c){
+  const tr = zoom*.32;
+  c.fillStyle = c.strokeStyle = 'rgba(138,43,226,.85)'; c.lineWidth = Math.max(1.3, zoom*.04); c.lineCap = 'round';
+  for (const j of jumps){
+    const a = leafPoint(j.fl, j.fx, j.fy), b = leafPoint(j.tl, j.tx, j.ty); if (!a || !b) continue;
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    c.beginPath();
+    if (d < 1){   // both ends are the same tile: small loop
+      const z = zoom, r = z*.6, s = [a[0] - z*.2, a[1] - z*.3], e = [a[0] + z*.2, a[1] - z*.3];
+      c.moveTo(s[0], s[1]); c.bezierCurveTo(a[0] - r, a[1] - r*2, a[0] + r, a[1] - r*2, e[0], e[1]); c.stroke();
+      head(c, e[0], e[1], e[0] - (a[0] + r), e[1] - (a[1] - r*2));
+    } else {      // curved arrow, bowed sideways in proportion to its length
+      const cp = [(a[0] + b[0])/2 - (b[1] - a[1])*.25, (a[1] + b[1])/2 + (b[0] - a[0])*.25];
+      const u1 = Math.hypot(cp[0] - a[0], cp[1] - a[1]), u2 = Math.hypot(b[0] - cp[0], b[1] - cp[1]);
+      const sp = [a[0] + (cp[0] - a[0])/u1*tr, a[1] + (cp[1] - a[1])/u1*tr], ep = [b[0] - (b[0] - cp[0])/u2*tr, b[1] - (b[1] - cp[1])/u2*tr];
+      c.moveTo(sp[0], sp[1]); c.quadraticCurveTo(cp[0], cp[1], ep[0], ep[1]); c.stroke();
+      head(c, ep[0], ep[1], b[0] - cp[0], b[1] - cp[1]);
+    }
+  }
+}
+function render(){
+  const c = board.getContext('2d'), W = board.width, H = board.height, tv = cheat ? trueView() : null;
+  drawPaper(c, W, H); drawGrid(c, W, H);
+  const items = [...pieces, K].filter(o => !drag || o !== drag.obj);
+  if (drag) items.push(drag.obj);                          // the piece being dragged is drawn on top
+  for (const o of items){
+    if (drag && o === drag.obj){   // soft outline while dragging: green = can merge, red = conflict
+      const b = bounds(o), pad = zoom*.12, x = sx(o.ox + b.minX) - pad, y = sy(o.oy + b.minY) - pad, w = b.w*zoom + 2*pad, h = b.h*zoom + 2*pad;
+      const col = !drag.check ? '80,95,130' : drag.check.ok ? '42,157,74' : '214,58,58';
+      c.fillStyle = 'rgba(' + col + ',.13)'; c.fillRect(x, y, w, h);
+      pen(c, 'rgba(' + col + ',.8)', 2.5); wpoly(c, [[x, y], [x+w, y], [x+w, y+h], [x, y+h]], true, zoom*.03, 7);
+    }
+    const live = o === K, src = live && tv ? tv : o;
+    drawMap(c, zoom, sx(o.ox), sy(o.oy), src.tiles, src.edges, live ? p.x + ',' + p.y : null);
+  }
+  drawArrows(c);
+  for (const o of [K, ...pieces]) if (o.parts){   // ↶ undo button on merged maps
+    const [x, y] = undoPos(o);
+    c.fillStyle = '#fbf7ea'; pen(c, INK, 1.5); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = INK; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('↶', x, y + 1);
+  }
+}
+// ---------- Camera ----------
+function flyTo(x, y, ms){ anim = { x0: cam.x, y0: cam.y, x1: x, y1: y, t0: performance.now(), ms }; requestAnimationFrame(step); }
+function step(now){
+  if (!anim) return;
+  const t = Math.min(1, (now - anim.t0) / anim.ms), e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+  cam.x = anim.x0 + (anim.x1 - anim.x0)*e; cam.y = anim.y0 + (anim.y1 - anim.y0)*e;
+  render(); if (t < 1) requestAnimationFrame(step); else anim = null;
+}
+function followPlayer(){   // keep the player on screen while walking
+  const px = K.ox + p.x + .5, py = K.oy + p.y + .5, hw = board.width/zoom/2 - 1.5, hh = board.height/zoom/2 - 1.5;
+  if (Math.abs(px - cam.x) > hw) cam.x = px - Math.sign(px - cam.x)*hw;
+  if (Math.abs(py - cam.y) > hh) cam.y = py - Math.sign(py - cam.y)*hh;
+}
+function zoomAt(f, mx, my){   // zoom keeping the point under (mx,my) fixed
+  const W = board.width, H = board.height, wx = cam.x + (mx - W/2)/zoom, wy = cam.y + (my - H/2)/zoom;
+  zoom = Math.max(12, Math.min(90, zoom*f));
+  cam.x = wx - (mx - W/2)/zoom; cam.y = wy - (my - H/2)/zoom; render();
+}
+function fitAll(){
+  let a = 1e9, b = 1e9, c2 = -1e9, d = -1e9;
+  for (const q of [...pieces, K]){ const bd = bounds(q); a = Math.min(a, q.ox+bd.minX); b = Math.min(b, q.oy+bd.minY); c2 = Math.max(c2, q.ox+bd.minX+bd.w); d = Math.max(d, q.oy+bd.minY+bd.h); }
+  zoom = Math.max(12, Math.min(60, Math.min(board.width/(c2-a+2), board.height/(d-b+2))));
+  anim = null; cam.x = (a + c2)/2; cam.y = (b + d)/2; render();
+}
 
-// ---- Input ----
-document.addEventListener('keydown', e => {
-  const d = { ArrowUp: 0, ArrowDown: 1, ArrowLeft: 2, ArrowRight: 3 }[e.key];
-  if (d !== undefined) { e.preventDefault(); move(d); }
+// ---------- Merging maps by dragging (spec section 6) ----------
+// Check whether map A (already placed where it was dropped) can merge with map B.
+// The result keeps the frame of the live map if one is involved, otherwise of B (the target).
+function mergeCheck(A, B){
+  const base = A === K ? A : B, other = base === A ? B : A, dx = other.ox - base.ox, dy = other.oy - base.oy;
+  const tiles = JSON.parse(JSON.stringify(base.tiles)), edges = { ...base.edges };
+  for (const k in other.tiles){
+    const [x, y] = k.split(',').map(Number), nk = (x+dx) + ',' + (y+dy), s = other.tiles[k], o = tiles[nk];
+    if (!o) tiles[nk] = { ...s };
+    else if (!sameTile(s, o)) return { ok: false, why: "Can't merge: the tiles don't match." };
+    else { o.dim = o.dim || s.dim; o.used = o.used || s.used; }
+  }
+  for (const k in other.edges){
+    const [x, y, d] = k.split(',').map(Number), nk = (x+dx) + ',' + (y+dy) + ',' + d;
+    if (edges[nk] && edges[nk] !== other.edges[k]) return { ok: false, why: "Can't merge: walls or doors don't match." };
+    edges[nk] = other.edges[k];
+  }
+  const bd = bounds({ tiles });
+  if (bd.w > N || bd.h > N) return { ok: false, why: "Can't merge: the result would be larger than 5×5." };
+  const members = { ...base.members };
+  for (const id in other.members) members[id] = [other.members[id][0] + dx, other.members[id][1] + dy];   // leaf positions, for the jump arrows
+  return { ok: true, res: { id: base.id, tiles, edges, members, ox: base.ox, oy: base.oy, parts: null } };
+}
+function doMerge(A, B, start){
+  const r = mergeCheck(A, B).res, Ao = { ...A, ox: start.x, oy: start.y };   // A as it was before dragging
+  if (A === K || B === K){          // live frame absorbs the other map and stays live
+    const other = A === K ? B : A;
+    r.pidx = pieces.indexOf(other); r.parts = A === K ? [Ao, B] : [{ ...K }, Ao];   // [live before, absorbed map]
+    r.snap = { t: new Set(Object.keys(r.tiles)), e: new Set(Object.keys(r.edges)) };
+    pieces.splice(r.pidx, 1); K = r;
+  } else {
+    const ia = pieces.indexOf(A), ib = pieces.indexOf(B);
+    r.parts = ia < ib ? [Ao, B] : [B, Ao];
+    pieces.splice(Math.max(ia, ib), 1); pieces.splice(Math.min(ia, ib), 1);
+    pieces.splice(ib > ia ? ib - 1 : ib, 0, r);              // merged map takes the target's place
+  }
+  say('Merged. Use ↶ next to it to undo.');
+}
+// Undo one specific merge (spec section 8)
+function undoMerge(o){
+  if (o === K){   // knowledge gained since the merge stays with the live frame
+    const [L0, P0] = K.parts, pk = p.x + ',' + p.y;
+    for (const k in K.tiles) if (!K.snap.t.has(k) || k === pk) L0.tiles[k] = K.tiles[k];
+    for (const k in K.edges) if (!K.snap.e.has(k)) L0.edges[k] = K.edges[k];
+    pieces.splice(Math.min(K.pidx, pieces.length), 0, P0); K = L0;
+  } else pieces.splice(pieces.indexOf(o), 1, ...o.parts);
+  say('Merge undone.'); followPlayer(); renderAll();
+}
+
+// ---------- Mouse / finger ----------
+const boardPos = e => { const r = board.getBoundingClientRect(); return [(e.clientX - r.left)*board.width/r.width, (e.clientY - r.top)*board.height/r.height]; };
+const toWorld = q => [cam.x + (q[0] - board.width/2)/zoom, cam.y + (q[1] - board.height/2)/zoom];
+// topmost map that knows the tile under a world point
+function hit(wx, wy, skip){
+  for (const o of [K, ...pieces.slice().reverse()])
+    if (o !== skip && o.tiles[(Math.floor(wx) - o.ox) + ',' + (Math.floor(wy) - o.oy)]) return o;
+  return null;
+}
+// Does map a lie on top of known tiles of any other map (except skip)?
+function overlaps(a, skip){
+  for (const o of [K, ...pieces]) if (o !== a && o !== skip)
+    for (const k in a.tiles){ const [x, y] = k.split(',').map(Number); if (o.tiles[(x + a.ox - o.ox) + ',' + (y + a.oy - o.oy)]) return true; }
+  return false;
+}
+board.addEventListener('pointerdown', e => {
+  anim = null; const q = boardPos(e), [wx, wy] = toWorld(q);
+  for (const o of [K, ...pieces]) if (o.parts){ const u = undoPos(o); if (Math.hypot(q[0]-u[0], q[1]-u[1]) <= 11){ undoMerge(o); return; } }
+  board.setPointerCapture(e.pointerId);
+  const o = hit(wx, wy, null);
+  if (o){   // grab a map by the tile under the cursor
+    drag = { obj: o, gx: Math.floor(wx) - o.ox, gy: Math.floor(wy) - o.oy, sx0: o.ox, sy0: o.oy, target: null, check: null };
+  } else { panning = { p: q, x: cam.x, y: cam.y }; board.style.cursor = 'grabbing'; }
 });
-document.querySelectorAll('button[data-d]').forEach(b => b.onclick = () => move(+b.dataset.d));
-document.getElementById('new').onclick = () => newGame();
-document.getElementById('cheat').onclick = () => { G.cheat = !G.cheat; draw(); };
+board.addEventListener('pointermove', e => {
+  const q = boardPos(e), [wx, wy] = toWorld(q);
+  if (drag){   // the grabbed tile follows the cursor, snapped to the grid
+    drag.obj.ox = Math.floor(wx) - drag.gx; drag.obj.oy = Math.floor(wy) - drag.gy;
+    drag.target = hit(wx, wy, drag.obj); drag.check = drag.target ? mergeCheck(drag.obj, drag.target) : null;
+    if (overlaps(drag.obj, drag.target)) drag.check = { ok: false, why: "Can't place a map over another one without merging." };
+    say(!drag.check ? '' : drag.check.ok ? 'Release to merge.' : drag.check.why);
+    render();
+  } else if (panning){ cam.x = panning.x - (q[0] - panning.p[0])/zoom; cam.y = panning.y - (q[1] - panning.p[1])/zoom; render(); }
+});
+board.addEventListener('pointerup', () => {
+  panning = null; board.style.cursor = 'grab';
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.target && d.check.ok) doMerge(d.obj, d.target, { x: d.sx0, y: d.sy0 });
+  else if (d.check){ d.obj.ox = d.sx0; d.obj.oy = d.sy0; say(d.check.why + ' The map went back.'); }
+  renderAll();
+});
+board.addEventListener('wheel', e => { e.preventDefault(); const q = boardPos(e); zoomAt(e.deltaY < 0 ? 1.15 : 1/1.15, q[0], q[1]); }, { passive: false });
+document.getElementById('zin').onclick = () => zoomAt(1.25, board.width/2, board.height/2);
+document.getElementById('zout').onclick = () => zoomAt(1/1.25, board.width/2, board.height/2);
+document.getElementById('fit').onclick = fitAll;
+document.getElementById('ctr').onclick = () => flyTo(K.ox + p.x + .5, K.oy + p.y + .5, 400);
+
+// ---------- UI glue ----------
+function say(t){ document.getElementById('msg').textContent = t; }
+function renderAll(){ drawKeys(); render(); }
+document.addEventListener('keydown', e => {
+  if (KEYS[e.key]){ e.preventDefault(); move(...KEYS[e.key]); }
+});
+document.getElementById('pad').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (b) move(...b.dataset.d.split(',').map(Number));
+});
+document.getElementById('newBtn').onclick = newGame;
+document.getElementById('cheatBtn').onclick = () => {
+  cheat = !cheat;
+  document.getElementById('cheatBtn').textContent = cheat ? 'Cheat: hide map' : 'Cheat: show map';
+  renderAll();
+};
 newGame();
 </script>
 </body>
