@@ -1,8 +1,18 @@
 # Labyrinth
 
-Paper-and-pencil logic game: explore a hidden labyrinth with keys, doors and teleports, without knowing where you are. Piece your map fragments together and find the exit.
+A paper-and-pencil-style logic game: explore a hidden labyrinth with keys, doors and teleports, without knowing where you are. Piece your map fragments together and find the exit.
 
-[Wikipedia](https://en.wikipedia.org/wiki/Labyrinth_(paper-and-pencil_game))
+An easy labyrinth:
+
+![An easy labyrinth](Screenshot1.png)
+
+Gameplay:
+
+![Gameplay](Screenshot2.png)
+
+[Playable version on my home page (possibly temporary)](https://chmykh.ee/progr/labyrinth.html)
+
+[Wikipedia on the game family](https://en.wikipedia.org/wiki/Labyrinth_(paper-and-pencil_game))
 
 ## How to play
 
@@ -18,7 +28,7 @@ Paper-and-pencil logic game: explore a hidden labyrinth with keys, doors and tel
 
 ## Files
 
-- `spec.md`: the specification, should be enough to re-generate the html using an ai
+- `spec.md`: the specification, should be enough to regenerate the HTML using AI
 - `labyrinth.html`: the game (plain JavaScript and canvas, no dependencies)
 - `LICENSE.txt`: GPL v2
 - `README.md`: this file
@@ -27,4 +37,4 @@ Paper-and-pencil logic game: explore a hidden labyrinth with keys, doors and tel
 
 (c) 2026 Alexander Serkov \* GPL v2 \* [chmykh.ee](https://chmykh.ee) \* [github.com/chmykh/labyrinth](https://github.com/chmykh/labyrinth)
 
-See `LICENSE` for the full license text.
+See `LICENSE.txt` for the full license text.
