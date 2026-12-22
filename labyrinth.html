@@ -1,330 +1,221 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Labyrinth</title>
-<meta name="claude:search" content="A 5x5 hand-drawn notebook labyrinth puzzle. You explore a maze you cannot see, collect colored keys, open doors and use teleports. After each teleport you lose your position, so you drag your old maps around the paper and merge them by hand. Looks like pen on grid paper.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Labyrinth</title>
+<meta name="claude:search" content="A hand-drawn notebook-paper logic game. You explore a hidden 5 by 5 labyrinth with keys, doors and teleports, and must piece together the map fragments you collect to find the finish. Looks like pencil-and-ink sketches on grid paper. Similar to a mapping puzzle or maze game.">
 <style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f1ec;--fg:#1d2a5c;--btn:#fff;--bd:#b9c3dd}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#20232d;--fg:#dfe4f5;--btn:#2c3040;--bd:#4a5170}}
-:root[data-theme="dark"]{--bg:#20232d;--fg:#dfe4f5;--btn:#2c3040;--bd:#4a5170}
-html,body{height:100%;margin:0}
-body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive,sans-serif}
-header{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px}
-button{background:var(--btn);color:var(--fg);border:1.5px solid var(--bd);border-radius:8px;padding:5px 10px;font:inherit;cursor:pointer}
-button:focus-visible{outline:2px solid #e8a900}
-#keys{display:flex;gap:6px;align-items:center;margin-left:auto}
-#keys i{width:16px;height:16px;border-radius:50%;display:inline-block;opacity:.25;border:2px solid var(--fg)}
-#wrap{flex:1;min-height:0;position:relative}
-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-#pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:4px}
-#pad button{padding:0;font-size:18px}
-#msg{min-height:1.4em;padding:5px 10px;font-size:15px}
-</style></head><body>
-<header>
-<button id="bNew">New game</button><button id="bIn">＋</button><button id="bOut">−</button>
-<button id="bMe">Center on me</button><button id="bFit">Fit all</button><button id="bCheat">Cheat: show map</button>
-<span id="keys"></span>
-</header>
-<div id="wrap"><canvas id="c"></canvas>
-<div id="pad"><span></span><button data-d="3">▲</button><span></span><button data-d="2">◀</button><button data-d="1">▼</button><button data-d="0">▶</button></div></div>
-<div id="msg"></div>
+:root{--bg:#e9e7e1;--fg:#1a2a5c;--bt:#fff;--bd:#9aa;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#22252b;--fg:#dfe6ff;--bt:#333844;--bd:#556}}
+:root[data-theme="dark"]{--bg:#22252b;--fg:#dfe6ff;--bt:#333844;--bd:#556}
+html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px}
+button{background:var(--bt);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px 9px;font:inherit;cursor:pointer}
+#inv span{display:inline-block;min-width:22px;text-align:center;font:italic 700 17px Georgia,serif;opacity:.25;margin:0 3px;border-bottom:2px solid currentColor}#inv span.on{opacity:1}
+#c{flex:1;min-height:0;width:100%;touch-action:none;display:block}
+#msg{padding:5px 10px;min-height:20px}
+#pad{position:fixed;right:12px;bottom:calc(46px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:4px}
+#pad button{padding:0;font-size:18px;opacity:.9}</style></head>
+<body><div id="bar"><b>Labyrinth</b><span id="lv"></span><span id="inv"><span>I</span><span>II</span><span>III</span></span>
+<button id="e1">Easy</button><button id="e2">Medium</button><button id="e3">Hard</button><button id="zi">＋</button><button id="zo">−</button><button id="cm">Center on me</button><button id="fa">Fit all</button><button id="ch">Cheat: show/hide map</button></div>
+<canvas id="c"></canvas><div id="msg">Arrow keys move you. Drag a map onto another to merge them.</div>
+<div id="pad"><span></span><button data-d="0">▲</button><span></span><button data-d="3">◀</button><button data-d="2">▼</button><button data-d="1">▶</button></div>
 <script>
-// ===== Basics =====
-const N=5, INK='#1d2a5c';
-const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];            // right, down, left, up
-const K=(x,y)=>x+','+y, EK=(x,y,d)=>x+','+y+','+d;  // tile key, edge key (d 0 = right side, 1 = bottom side)
-const P=k=>k.split(',').map(Number);
-const ek=(x,y,d)=>d==0?EK(x,y,0):d==1?EK(x,y,1):d==2?EK(x-1,y,0):EK(x,y-1,1); // edge in direction d
-const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
-function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-const hs=(...v)=>v.reduce((h,n)=>Math.imul(h^(n|0),2654435761)+1013904223|0,7);
-const $=id=>document.getElementById(id), say=s=>$('msg').textContent=s;
-
-// ===== Labyrinth generation (spec section 10) =====
-let board;
-const et=(x,y,d)=>inb(x+DIRS[d][0],y+DIRS[d][1])?(board.E.get(ek(x,y,d))||'F'):'W'; // true edge type: W, F, D0..D2
-function genOnce(){
-  const R=Math.random,E=new Map(),tree=new Set(),idx=(x,y)=>y*N+x;
-  const inT=new Set([idx(R()*N|0,R()*N|0)]);
-  for(let s=0;s<N*N;s++){                       // loop-erased random walks = perfect maze
-    if(inT.has(s))continue; const nxt={}; let c=s;
-    while(!inT.has(c)){const x=c%N,y=c/N|0;let d,nx,ny;do{d=R()*4|0;nx=x+DIRS[d][0];ny=y+DIRS[d][1]}while(!inb(nx,ny));nxt[c]=[idx(nx,ny),d];c=idx(nx,ny)}
-    c=s; while(!inT.has(c)){const x=c%N,y=c/N|0,[n,d]=nxt[c];tree.add(ek(x,y,d));inT.add(c);c=n}
-  }
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++)for(let d=0;d<2;d++)
-    if(inb(x+DIRS[d][0],y+DIRS[d][1])&&!tree.has(ek(x,y,d)))E.set(ek(x,y,d),'W'); // 16 walls
-  const nb=(c,block)=>{const x=c%N,y=c/N|0,r=[];for(let d=0;d<4;d++){const nx=x+DIRS[d][0],ny=y+DIRS[d][1];if(!inb(nx,ny))continue;const k=ek(x,y,d);if(E.get(k)=='W'||k==block)continue;r.push([idx(nx,ny),k])}return r};
-  const bfs=(s,block)=>{const D=new Map([[s,0]]),Pa=new Map(),q=[s];for(let i=0;i<q.length;i++)for(const[n,k]of nb(q[i],block))if(!D.has(n)){D.set(n,D.get(q[i])+1);Pa.set(n,[q[i],k]);q.push(n)}return{D,Pa}};
-  const start=idx(R()*N|0,R()*N|0),{D,Pa}=bfs(start);
-  const cand=[...D].filter(([c,d])=>c!=start&&d>=6&&nb(c).length==1).map(a=>a[0]);
-  if(!cand.length)return null;
-  const fin=cand[R()*cand.length|0], path=[];
-  for(let c=fin;c!=start;c=Pa.get(c)[0])path.push(Pa.get(c)[1]);   // bridges between start and finish
-  const sh=a=>a.sort(()=>R()-.5), doors=sh(path).slice(0,3), cols=sh([0,1,2]);
-  const T=[...Array(N)].map(()=>[...Array(N)].map(()=>({t:'empty'})));
-  const at=c=>T[c/N|0][c%N], used=new Set([start,fin]);
-  const pick=arr=>{const f=arr.filter(c=>!used.has(c));if(!f.length)return null;const c=f[R()*f.length|0];used.add(c);return c};
-  at(start).t='start'; at(fin).t='finish';
-  for(let i=0;i<3;i++){const c=pick([...bfs(start,doors[i]).D.keys()]);if(c==null)return null;Object.assign(at(c),{t:'key',c:cols[i]})} // key on start side
-  const all=[...Array(N*N).keys()], tele=[];
-  for(let i=0;i<3;i++){const c=pick(all);Object.assign(at(c),{t:'tele',n:i});tele.push({x:c%N,y:c/N|0})}
-  const ds=R()*3|0,ex=R()<.1?R()*3|0:-1; // random decoration set; 1 in 10 games one decoration becomes the set's extra
-  for(let i=0;i<3;i++)Object.assign(at(pick(all)),{t:'deco',s:ds,i:i==ex?3:i});
-  doors.forEach((k,i)=>E.set(k,'D'+cols[i]));
-  board={E,T,start:{x:start%N,y:start/N|0},finish:{x:fin%N,y:fin/N|0},tele};
-  return solvable()?board:null;
-}
-function solvable(){ // search over (position, keys) including teleports
-  const b=board,seen=new Set(),q=[[b.start.x,b.start.y,0]];
-  for(let i=0;i<q.length;i++){const[x,y,m]=q[i];if(x==b.finish.x&&y==b.finish.y)return true;
-    for(let d=0;d<4;d++){const e=et(x,y,d);if(e=='W'||(e[0]=='D'&&!(m>>e[1]&1)))continue;
-      let nx=x+DIRS[d][0],ny=y+DIRS[d][1];const t=b.T[ny][nx];const m2=m|(t.t=='key'?1<<t.c:0);
-      if(t.t=='tele'){const l=b.tele[(t.n+1)%3];nx=l.x;ny=l.y}
-      const s=nx+','+ny+','+m2;if(!seen.has(s)){seen.add(s);q.push([nx,ny,m2])}}}
-  return false;
-}
-
-// ===== Game state =====
-// map: {o:{x,y} sheet position of local origin, tiles:Map, edges:Map, leaves:{id:{x,y}}, rec:merge record or null}
-let maps,arrows,live,keys,cam,drag=null,cheat=false,nextId=1,undoBtns=[],won=false;
-const liveMap=()=>maps.find(m=>m.leaves[live.leaf]);
-const lp=()=>({x:live.tx+live.off.x,y:live.ty+live.off.y});   // player position in live map coordinates
-const bbox=m=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k of m.tiles.keys()){const[x,y]=P(k);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return{x0:a+m.o.x,y0:b+m.o.y,x1:c+m.o.x+1,y1:d+m.o.y+1}};
-function newGame(){
-  let b=null;for(let i=0;i<500&&!b;i++)b=genOnce();
-  maps=[];arrows=[];keys=new Set();won=false;
-  makeLive({x:0,y:0},board.start.x,board.start.y);
-  cam={x:.5,y:.5,z:44,anim:null};updKeys();
-  say('Explore with the arrow keys. Teleports wipe your position: drag maps to merge them.');
-}
-function makeLive(o,tx,ty){
-  const id=nextId++;maps.push({o:{...o},tiles:new Map(),edges:new Map(),leaves:{[id]:{x:0,y:0}},rec:null});
-  live={leaf:id,tx,ty,off:{x:-tx,y:-ty}};see();
-}
-function appear(x,y){const t=board.T[y][x];return t.t=='key'?{t:'key',c:t.c}:t.t=='deco'?{t:'deco',i:t.i,s:t.s}:{t:t.t=='start'?'empty':t.t}} // start looks like any empty tile
-function see(){
-  const m=liveMap(),p=lp(),k=K(p.x,p.y);if(!m.tiles.has(k))m.tiles.set(k,appear(live.tx,live.ty));
-  const t=board.T[live.ty][live.tx];if(t.t=='key'){keys.add(t.c);m.tiles.get(k).taken=true;updKeys()}
-}
-function updKeys(){$('keys').innerHTML='Keys: '+[0,1,2].map(i=>`<b style="opacity:${keys.has(i)?1:.25}">${'I'.repeat(i+1)}</b>`).join(' ')} // key with 1, 2 or 3 teeth
-function move(d){
-  if(drag)return;const m=liveMap(),p=lp(),e=et(live.tx,live.ty,d),k=ek(p.x,p.y,d);
-  if(e=='W'||(e[0]=='D'&&!keys.has(+e[1]))){m.edges.set(k,e);if(e!='W')say('This door needs a key you do not have yet.');return}
-  m.edges.set(k,e);live.tx+=DIRS[d][0];live.ty+=DIRS[d][1];see();
-  const t=board.T[live.ty][live.tx];
-  if(t.t=='tele')teleport(t.n);else{follow();if(t.t=='finish'){won=true;say('★ You reached the finish! Press New game to play again.')}}
-}
-function sheetPos(){const m=liveMap(),p=lp();return{x:p.x+m.o.x+.5,y:p.y+m.o.y+.5}}
-function teleport(n){
-  const m=liveMap(),p=lp(),from=sheetPos(),L=live.leaf,lv=m.leaves[L];
-  m.tiles.get(K(p.x,p.y)).used=true;
-  const a={f:{L,x:p.x-lv.x,y:p.y-lv.y}};
-  // choose a free spot 6-10 tiles away (random direction; ignores the true jump)
-  const boxes=maps.map(bbox);let o=null;
-  for(let r=0;!o&&r<400;r++){const dist=6+Math.random()*4+(r/40|0),an=Math.random()*6.283;
-    const c={x:Math.round(from.x+Math.cos(an)*dist),y:Math.round(from.y+Math.sin(an)*dist)};
-    if(boxes.every(b=>c.x+5<b.x0||c.x-4>=b.x1||c.y+5<b.y0||c.y-4>=b.y1))o=c}
-  const l=board.tele[(n+1)%3];makeLive(o||{x:Math.round(from.x)+40,y:0},l.x,l.y);
-  a.t={L:live.leaf,x:0,y:0};arrows.push(a);
-  const s=sheetPos();glide(s.x,s.y,cam.z);say('Teleported! You are somewhere new on a blank sheet.');
-}
-
-// ===== Merging (spec section 6) =====
-const same=(a,b)=>a.t==b.t&&(a.t!='key'||a.c==b.c)&&(a.t!='deco'||(a.i==b.i&&a.s==b.s));
-function check(A,B,k){
-  for(const[key,t]of A.tiles){const[x,y]=P(key),u=B.tiles.get(K(x+k.x,y+k.y));if(u&&!same(t,u))return 'A tile does not match the other map.'}
-  for(const[key,e]of A.edges){const[x,y,d]=P(key),u=B.edges.get(EK(x+k.x,y+k.y,d));if(u&&u!=e)return 'A wall, door or passage does not match.'}
-  const ks=new Set([...B.tiles.keys(),...[...A.tiles.keys()].map(s=>{const[x,y]=P(s);return K(x+k.x,y+k.y)})]);
-  const xs=[...ks].map(s=>P(s));const w=Math.max(...xs.map(a=>a[0]))-Math.min(...xs.map(a=>a[0]))+1,h=Math.max(...xs.map(a=>a[1]))-Math.min(...xs.map(a=>a[1]))+1;
-  return w>N||h>N?'The merged map would be larger than 5×5.':null;
-}
-const snap=m=>({o:{...m.o},tiles:new Map([...m.tiles].map(([a,b])=>[a,{...b}])),edges:new Map(m.edges),leaves:JSON.parse(JSON.stringify(m.leaves)),rec:m.rec});
-const shiftKey=(s,k)=>{const a=P(s);return K(a[0]+k.x,a[1]+k.y)}, shiftEK=(s,k)=>{const a=P(s);return EK(a[0]+k.x,a[1]+k.y,a[2])};
-function doMerge(A,B){
-  const k={x:A.o.x-B.o.x,y:A.o.y-B.o.y},side=A.leaves[live.leaf]?'A':B.leaves[live.leaf]?'B':null;
-  const rec={A:snap(A),B:snap(B),k,side};
-  const M={o:{...B.o},tiles:new Map(B.tiles),edges:new Map(B.edges),leaves:JSON.parse(JSON.stringify(B.leaves)),rec};
-  for(const[s,t]of A.tiles){const q=shiftKey(s,k),u=M.tiles.get(q);M.tiles.set(q,u?{...u,taken:u.taken||t.taken,used:u.used||t.used}:{...t})}
-  for(const[s,e]of A.edges)M.edges.set(shiftEK(s,k),e);
-  for(const id in A.leaves)M.leaves[id]={x:A.leaves[id].x+k.x,y:A.leaves[id].y+k.y};
-  if(side=='A'){live.off.x+=k.x;live.off.y+=k.y}
-  maps=maps.filter(m=>m!=A&&m!=B);maps.push(M);
-}
-function undo(M){
-  const r=M.rec,k=r.k,s={x:M.o.x-r.B.o.x,y:M.o.y-r.B.o.y};
-  const known=new Set([...r.B.tiles.keys(),...[...r.A.tiles.keys()].map(x=>shiftKey(x,k))]);
-  const knownE=new Set([...r.B.edges.keys(),...[...r.A.edges.keys()].map(x=>shiftEK(x,k))]);
-  const A=snap(r.A),B=snap(r.B);A.o={x:r.A.o.x+s.x,y:r.A.o.y+s.y};B.o={x:r.B.o.x+s.x,y:r.B.o.y+s.y};
-  if(r.side){ // live part keeps current data plus everything discovered since the merge
-    const P_=r.side=='A'?A:B,kk=r.side=='A'?{x:-k.x,y:-k.y}:{x:0,y:0};
-    for(const key of [...P_.tiles.keys()]){const cur=M.tiles.get(shiftKey(key,r.side=='A'?k:{x:0,y:0}));if(cur)P_.tiles.set(key,{...cur})}
-    for(const[key,t]of M.tiles)if(!known.has(key))P_.tiles.set(shiftKey(key,kk),{...t});
-    for(const[key,e]of M.edges)if(!knownE.has(key))P_.edges.set(shiftEK(key,kk),e);
-    if(r.side=='A'&&M.leaves[live.leaf]){live.off.x-=k.x;live.off.y-=k.y}
-  }
-  maps=maps.filter(m=>m!=M);maps.push(A,B);say('Merge undone.');
-}
-
-// ===== Drag and drop =====
-const mapAt=(x,y,ex)=>maps.find(m=>m!=ex&&m.tiles.has(K(x-m.o.x,y-m.o.y)));
-const overlaps=(A,O)=>{for(const s of A.tiles.keys()){const[x,y]=P(s);if(O.tiles.has(K(x+A.o.x-O.o.x,y+A.o.y-O.o.y)))return true}return false};
-function evalDrop(d,cell){
-  const A=d.m,tg=mapAt(cell.x,cell.y,A),ov=maps.filter(O=>O!=A&&overlaps(A,O));d.tg=tg;
-  if(tg){if(ov.some(O=>O!=tg)){d.st='red';d.why='The map would also touch a third map.';return}
-    const why=check(A,tg,{x:A.o.x-tg.o.x,y:A.o.y-tg.o.y});d.st=why?'red':'green';d.why=why||'Fits. Drop to merge.'}
-  else if(ov.length){d.st='red';d.why='Maps may not overlap without merging.'}else{d.st='gray';d.why=''}
-  say(d.why);
-}
-
-// ===== Camera =====
-const sx=x=>(x-cam.x)*cam.z+W/2, sy=y=>(y-cam.y)*cam.z+H/2;
-const toSheet=p=>({x:(p.x-W/2)/cam.z+cam.x,y:(p.y-H/2)/cam.z+cam.y});
-function glide(x,y,z){cam.anim={x0:cam.x,y0:cam.y,z0:cam.z,x1:x,y1:y,z1:z,t0:performance.now()}}
-function follow(){const s=sheetPos(),mx=W/2/cam.z-2,my=H/2/cam.z-2;
-  if(s.x-cam.x>mx)cam.x=s.x-mx;if(cam.x-s.x>mx)cam.x=s.x+mx;if(s.y-cam.y>my)cam.y=s.y-my;if(cam.y-s.y>my)cam.y=s.y+my}
-function zoomAt(f,p){const b=toSheet(p);cam.z=Math.max(12,Math.min(90,cam.z*f));cam.x=b.x-(p.x-W/2)/cam.z;cam.y=b.y-(p.y-H/2)/cam.z}
-function fitAll(){const bs=maps.map(bbox),x0=Math.min(...bs.map(b=>b.x0)),x1=Math.max(...bs.map(b=>b.x1)),y0=Math.min(...bs.map(b=>b.y0)),y1=Math.max(...bs.map(b=>b.y1));
-  glide((x0+x1)/2,(y0+y1)/2,Math.max(12,Math.min(90,Math.min(W/(x1-x0+2),H/(y1-y0+2)))))}
-
-// ===== Drawing =====
-const cv=$('c'),ctx=cv.getContext('2d');let W=1,H=1,DPR=1,paper;
-function resize(){DPR=devicePixelRatio||1;const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR}
-function makePaper(){ // rough notebook paper texture tile
-  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=rng(5);
-  g.fillStyle='#f1f0ec';g.fillRect(0,0,256,256);
-  for(let i=0;i<40;i++){const x=r()*256,y=r()*256,rad=20+r()*50,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,r()<.5?'rgba(120,110,90,.05)':'rgba(255,255,255,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-rad,y-rad,rad*2,rad*2)}
-  for(let i=0;i<1800;i++){g.fillStyle=`rgba(90,80,60,${r()*.07})`;g.fillRect(r()*256,r()*256,1,1)}
-  g.strokeStyle='rgba(110,100,80,.08)';for(let i=0;i<60;i++){const x=r()*256,y=r()*256;g.beginPath();g.moveTo(x,y);g.lineTo(x+r()*10-5,y+r()*10-5);g.stroke()}
-  paper=ctx.createPattern(c,'repeat');
-}
-function wavy(x1,y1,x2,y2,seed,col,w,passes){
-  const r=rng(seed),L=Math.hypot(x2-x1,y2-y1),n=Math.max(4,Math.round(L/7)),ux=(x2-x1)/L,uy=(y2-y1)/L,amp=Math.max(.5,cam.z*.022);
-  ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';
-  for(let p=0;p<passes;p++){const ph=r()*6;ctx.beginPath();
-    for(let i=0;i<=n;i++){const t=i/n,o=Math.sin(t*9.4+ph)*amp+(r()-.5)*amp*.8;const x=x1+(x2-x1)*t-uy*o,y=y1+(y2-y1)*t+ux*o;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
-}
-function drawEdge(key,e,o){
-  const[x,y,d]=P(key),X=x+o.x,Y=y+o.y,z=cam.z;if(e=='F')return;
-  const a=d==0?[sx(X+1),sy(Y),sx(X+1),sy(Y+1)]:[sx(X),sy(Y+1),sx(X+1),sy(Y+1)],s=hs(X,Y,d);
-  if(e=='W')wavy(...a,s,INK,Math.max(1.2,z*.05),z>=40?2:1);
-  else{ // door: dotted line crossed by 1, 2 or 3 short strokes
-    const w=Math.max(1.4,z*.05);ctx.setLineDash([w*1.2,w*2]);wavy(...a,s,INK,w,1);ctx.setLineDash([]);
-    const n=+e[1]+1,mx=(a[0]+a[2])/2,my=(a[1]+a[3])/2,ux=(a[2]-a[0])/z,uy=(a[3]-a[1])/z;
-    for(let i=0;i<n;i++){const o=(i-(n-1)/2)*z*.13,cx=mx+ux*o,cy=my+uy*o;ctx.beginPath();ctx.moveTo(cx-uy*z*.11-ux*z*.03,cy+ux*z*.11-uy*z*.03);ctx.lineTo(cx+uy*z*.11+ux*z*.03,cy-ux*z*.11+uy*z*.03);ctx.stroke()}}
-}
-function drawTile(t,X,Y,under){
-  const z=cam.z,cx=sx(X+.5),cy=sy(Y+.5),r=rng(hs(X,Y,9)),small=z<30,lw=Math.max(.035,1.3/z);
-  ctx.save();ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=ctx.fillStyle=INK;
-  if(t.t=='start'){ctx.font=`bold ${z*.62}px "Segoe Print","Bradley Hand","Comic Sans MS",cursive`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('S',cx,cy+z*.03);ctx.restore();return}
-  if(t.t=='empty'){ctx.beginPath();ctx.arc(cx+(r()-.5)*z*.12,cy+(r()-.5)*z*.12,Math.max(1.5,z*.045),0,7);ctx.fill();ctx.restore();return}
-  ctx.translate(cx,cy);ctx.scale(z,z);ctx.lineWidth=lw;const pale=null; // no fills in drawings
-  const circ=(x,y,rad,f)=>{ctx.beginPath();ctx.arc(x,y,rad,0,7);if(f){ctx.fillStyle=f;ctx.fill()}ctx.stroke()};
-  const dot=(x,y,rad)=>{ctx.beginPath();ctx.arc(x,y,rad*.6,0,7);ctx.stroke()};
-  if(t.t=='finish'){ctx.lineWidth=lw*2;ctx.beginPath();ctx.moveTo(-.02,-.3);ctx.quadraticCurveTo(.04,-.12,0,.08);ctx.stroke();ctx.beginPath();ctx.arc(.01,.24,.025,0,7);ctx.stroke()} // exclamation mark
-  else if(t.t=='tele'){ctx.lineWidth=lw*1.4;ctx.beginPath();
-    if(small)ctx.arc(0,0,.2,0,7);else for(let a=0;a<=6.9;a+=.3){const q=.28+(r()-.5)*.05;a?ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q):ctx.moveTo(q,0)}ctx.stroke();
-    }
-  else if(t.t=='key'){ctx.globalAlpha=t.taken&&!under?.35:1;ctx.lineWidth=lw*1.6;
-    {const n=t.c+1;ctx.beginPath();ctx.arc(0,-.2,.135,0,7);ctx.moveTo(0,-.065);ctx.lineTo(0,.28);for(let i=0;i<n;i++){ctx.moveTo(0,.28-i*.09);ctx.lineTo(.11,.28-i*.09)}ctx.stroke()}} // vertical key: head on top, teeth at the bottom
-  else if(t.t=='deco'&&(t.s>0||t.i==3))decoNew(t,small);
-  else if(t.t=='deco'){
-    if(t.i==0){ // kitten
-      ctx.beginPath();ctx.moveTo(-.22,-.08);ctx.lineTo(-.2,-.3);ctx.lineTo(-.06,-.2);ctx.moveTo(.22,-.08);ctx.lineTo(.2,-.3);ctx.lineTo(.06,-.2);ctx.stroke();
-      circ(0,.02,.26,pale);dot(-.09,-.03,.03);dot(.09,-.03,.03);
-      if(!small){ctx.beginPath();ctx.arc(-.05,.1,.05,0,3.14);ctx.stroke();ctx.beginPath();ctx.arc(.05,.1,.05,0,3.14);ctx.stroke();
-        ctx.beginPath();ctx.moveTo(-.2,.05);ctx.lineTo(-.34,.02);ctx.moveTo(-.2,.1);ctx.lineTo(-.34,.13);ctx.moveTo(.2,.05);ctx.lineTo(.34,.02);ctx.moveTo(.2,.1);ctx.lineTo(.34,.13);ctx.stroke()}}
-    else if(t.i==1){ // puppy
-      for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*.25,-.02,.09,.17,s*.2,0,7);ctx.stroke()}
-      circ(0,0,.22,pale);dot(-.08,-.05,.03);dot(.08,-.05,.03);ctx.beginPath();ctx.ellipse(0,.07,.05,.03,0,0,7);ctx.stroke();
-      if(!small){ctx.beginPath();ctx.ellipse(0,.17,.04,.05,0,0,7);ctx.stroke()}}
-    else{ // bird
-      ctx.beginPath();ctx.ellipse(-.03,.05,.2,.14,-.2,0,7);ctx.stroke();circ(.17,-.1,.09);dot(.19,-.12,.025);
-      ctx.beginPath();ctx.moveTo(.25,-.12);ctx.lineTo(.34,-.08);ctx.lineTo(.25,-.05);ctx.closePath();ctx.stroke();
-      if(!small){ctx.beginPath();ctx.arc(-.06,.04,.08,3.4,6);ctx.stroke();ctx.beginPath();ctx.moveTo(-.03,.18);ctx.lineTo(-.03,.28);ctx.moveTo(.05,.17);ctx.lineTo(.05,.28);ctx.stroke()}}}
-  ctx.restore();
-}
-// Decoration sets. Set 0: kitten, puppy, bird (+fish). Set 1: conifer, deciduous tree, shrub (+snag). Set 2: daisy, leaf, mushroom (+pine cone).
-// Drawn in tile units, outlines only.
-function decoNew(t,small){
-  const c=ctx,L=(...p)=>{c.beginPath();for(let i=0;i<p.length;i+=2)i?c.lineTo(p[i],p[i+1]):c.moveTo(p[i],p[i+1]);c.stroke()};
-  const O=(x,y,rx,ry,a)=>{c.beginPath();c.ellipse(x,y,rx,ry,a||0,0,7);c.stroke()};
-  const k=t.s*4+t.i;
-  if(k==3){O(-.04,0,.2,.12);L(.16,0,.3,-.1,.3,.1,.16,0);c.beginPath();c.arc(-.13,-.03,.018,0,7);c.stroke();if(!small){L(-.02,-.1,.04,0,-.02,.1);L(.06,-.05,.09,0,.06,.05)}}
-  else if(k==4){L(0,.18,0,.3);L(-.22,.18,0,-.02,.22,.18);L(-.17,.04,0,-.14,.17,.04);L(-.12,-.1,0,-.28,.12,-.1)}
-  else if(k==5){O(0,-.1,.22,.2);L(-.05,.3,-.04,.1);L(.05,.3,.04,.1);if(!small){L(-.04,.18,-.12,.08);L(.04,.14,.1,.04)}}
-  else if(k==6){for(const[x,y,r]of[[-.15,.12,.13],[0,.06,.15],[.15,.12,.13]]){c.beginPath();c.arc(x,y,r,3.14,6.28);c.stroke()}L(-.28,.12,-.28,.24,.28,.24,.28,.12);if(!small){L(0,.24,0,.3)}}
-  else if(k==7){c.lineWidth*=1.8;L(0,.3,-.02,-.1,.03,-.3);c.lineWidth/=1.8;L(-.01,.08,-.17,-.06,-.2,-.17);L(0,-.08,.15,-.2);if(!small)L(-.02,.2,.14,.1)}
-  else if(k==8){c.save();c.translate(0,-.08);for(let i=0;i<8;i++){const a=i*.785;O(Math.cos(a)*.16,Math.sin(a)*.16,.09,.04,a)}c.beginPath();c.arc(0,0,.05,0,7);c.stroke();c.restore();L(0,.1,.01,.3);if(!small)L(0,.22,.1,.16)}
-  else if(k==9){c.beginPath();c.moveTo(-.2,.22);c.quadraticCurveTo(-.2,-.25,.22,-.24);c.quadraticCurveTo(.2,.2,-.2,.22);c.stroke();L(-.2,.22,.12,-.14);if(!small){L(-.05,.07,-.12,-.05);L(.03,-.01,0,-.13)}}
-  else if(k==10){c.beginPath();c.arc(0,.02,.25,3.14,6.28);c.closePath();c.stroke();L(-.08,.02,-.07,.26,.07,.26,.08,.02);if(!small)for(const[x,y,r]of[[-.1,-.1,.03],[.06,-.14,.03],[.13,-.05,.02]]){c.beginPath();c.arc(x,y,r,0,7);c.stroke()}}
-  else if(k==11){O(0,.03,.13,.22);L(0,-.19,0,-.3);if(!small)for(const y of[-.1,.02,.14])L(-.08,y+.04,0,y-.03,.08,y+.04)}
-}
-function cheatMap(m){ // the true board, drawn in the live map's frame
-  const tiles=new Map(),edges=new Map(),o=live.off;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=appear(x,y);if(a.t=='key')a.taken=keys.has(a.c);tiles.set(K(x+o.x,y+o.y),a);
-    for(let d=0;d<4;d++)edges.set(ek(x+o.x,y+o.y,d),et(x,y,d))}
-  return{o:m.o,tiles,edges};
-}
-function drawMap(src,m,dragging){
-  for(const[k,e]of src.edges)drawEdge(k,e,src.o);
-  const p=lp(),isLive=m==liveMap();
-  for(const[k,t]of src.tiles){const[x,y]=P(k);drawTile(t,x+src.o.x,y+src.o.y,isLive&&x==p.x&&y==p.y)}
-  const b=bbox(src),x0=sx(b.x0),y0=sy(b.y0),x1=sx(b.x1),y1=sy(b.y1);
-  if(dragging){ctx.save();ctx.strokeStyle={gray:'rgba(120,120,120,.5)',green:'rgba(40,170,70,.85)',red:'rgba(220,50,50,.85)'}[drag.st];ctx.lineWidth=4;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.strokeRect(x0,y0,x1-x0,y1-y0);ctx.restore()}
-  if(m.rec){const bx=x1,by=y0;undoBtns.push({m,x:bx,y:by,r:11});ctx.save();ctx.beginPath();ctx.arc(bx,by,11,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle=INK;ctx.font='15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↶',bx,by+1);ctx.restore()}
-}
-function endPos(e){const m=maps.find(m=>m.leaves[e.L]);if(!m)return null;const l=m.leaves[e.L];return{x:e.x+l.x+m.o.x,y:e.y+l.y+m.o.y}}
-function drawArrows(){
-  const z=cam.z;ctx.strokeStyle=ctx.fillStyle='#8b4fc9';ctx.lineWidth=Math.max(1,z*.035);ctx.lineCap='round';
-  for(const a of arrows){const A=endPos(a.f),B=endPos(a.t);if(!A||!B)continue;
-    let x1=sx(A.x+.5),y1=sy(A.y+.5),x2=sx(B.x+.5),y2=sy(B.y+.5);
-    if(A.x==B.x&&A.y==B.y){ctx.beginPath();ctx.arc(x1+z*.3,y1-z*.3,z*.18,0,7);ctx.stroke();continue}
-    const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,g=Math.min(z*.32,L*.3);
-    x1+=ux*g;y1+=uy*g;x2-=ux*g;y2-=uy*g;const mx=(x1+x2)/2-uy*L*.2,my=(y1+y2)/2+ux*L*.2;
-    ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(mx,my,x2,y2);ctx.stroke();
-    const h=Math.atan2(y2-my,x2-mx),s=Math.max(6,z*.2);ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-Math.cos(h-.4)*s,y2-Math.sin(h-.4)*s);ctx.lineTo(x2-Math.cos(h+.4)*s,y2-Math.sin(h+.4)*s);ctx.closePath();ctx.fill()}
-}
-function draw(){
-  if(cam.anim){const a=cam.anim,t=Math.min(1,(performance.now()-a.t0)/700),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-    cam.x=a.x0+(a.x1-a.x0)*e;cam.y=a.y0+(a.y1-a.y0)*e;cam.z=a.z0+(a.z1-a.z0)*e;if(t>=1)cam.anim=null}
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#f1f0ec';ctx.fillRect(0,0,W,H);
-  ctx.save();ctx.translate((-cam.x*cam.z)%256,(-cam.y*cam.z)%256);ctx.fillStyle=paper;ctx.fillRect(-256,-256,W+512,H+512);ctx.restore();
-  ctx.strokeStyle='rgba(110,150,210,.3)';ctx.lineWidth=1;ctx.beginPath();
-  for(let X=Math.floor(cam.x-W/2/cam.z);sx(X)<W;X++){ctx.moveTo(sx(X),0);ctx.lineTo(sx(X),H)}
-  for(let Y=Math.floor(cam.y-H/2/cam.z);sy(Y)<H;Y++){ctx.moveTo(0,sy(Y));ctx.lineTo(W,sy(Y))}ctx.stroke();
-  undoBtns=[];const lm=liveMap(),list=maps.filter(m=>!(drag&&drag.m==m));if(drag&&drag.m)list.push(drag.m);
-  for(const m of list)drawMap(cheat&&m==lm?cheatMap(m):m,m,drag&&drag.m==m);
-  drawArrows();
-  const s=sheetPos(),z=cam.z;ctx.fillStyle='rgba(255,226,0,.55)';ctx.strokeStyle='rgba(40,40,40,.6)';ctx.lineWidth=1;
-  ctx.fillRect(sx(s.x-.45),sy(s.y-.45),z*.9,z*.9);ctx.strokeRect(sx(s.x-.45),sy(s.y-.45),z*.9,z*.9);
-  requestAnimationFrame(draw);
-}
-
-// ===== Input =====
-const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-cv.onpointerdown=e=>{
-  cv.setPointerCapture(e.pointerId);const p=pt(e);
-  for(const b of undoBtns)if(Math.hypot(p.x-b.x,p.y-b.y)<=b.r){undo(b.m);return}
-  cam.anim=null;const s=toSheet(p),cx=Math.floor(s.x),cy=Math.floor(s.y),m=mapAt(cx,cy);
-  drag=m?{m,g:{x:cx-m.o.x,y:cy-m.o.y},orig:{...m.o},st:'gray',why:''}:{pan:true,x:p.x,y:p.y};
-};
-cv.onpointermove=e=>{
-  if(!drag)return;const p=pt(e);
-  if(drag.pan){cam.x-=(p.x-drag.x)/cam.z;cam.y-=(p.y-drag.y)/cam.z;drag.x=p.x;drag.y=p.y;return}
-  const s=toSheet(p),cx=Math.floor(s.x),cy=Math.floor(s.y);drag.m.o={x:cx-drag.g.x,y:cy-drag.g.y};evalDrop(drag,{x:cx,y:cy});
-};
-cv.onpointerup=cv.onpointercancel=()=>{
-  if(!drag)return;const d=drag;drag=null;if(d.pan)return;
-  if(d.st=='green'){doMerge(d.m,d.tg);say('Maps merged. Use ↶ to undo.')}
-  else if(d.st=='red'){d.m.o=d.orig;say(d.why)}else say('');
-};
-cv.addEventListener('wheel',e=>{e.preventDefault();cam.anim=null;zoomAt(e.deltaY<0?1.12:1/1.12,pt(e))},{passive:false});
-addEventListener('keydown',e=>{const d=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.key);if(d>=0){e.preventDefault();move(d)}});
-document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>move(+b.dataset.d));
-$('bNew').onclick=newGame;
-$('bIn').onclick=()=>{cam.anim=null;zoomAt(1.2,{x:W/2,y:H/2})};$('bOut').onclick=()=>{cam.anim=null;zoomAt(1/1.2,{x:W/2,y:H/2})};
-$('bMe').onclick=()=>{const s=sheetPos();glide(s.x,s.y,cam.z)};$('bFit').onclick=fitAll;
-$('bCheat').onclick=()=>{cheat=!cheat;$('bCheat').textContent=cheat?'Cheat: hide map':'Cheat: show map'};
+const $=i=>document.getElementById(i),cv=$('c'),ctx=cv.getContext('2d'),INK='#1a2a5c',D=[[0,-1],[1,0],[0,1],[-1,0]];
+let LV='easy',BN=5;const inb=(x,y)=>x>=0&&y>=0&&x<BN&&y<BN,ek=(x,y,d)=>d==0?x+','+y+',h':d==1?(x+1)+','+y+',v':d==2?x+','+(y+1)+',h':x+','+y+',v';
+const rr=Math.random,pick=a=>a[rr()*a.length|0],shuf=a=>{for(let i=a.length;i>1;){const j=rr()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const rn=s=>{s=Math.sin(s*127.1+311.7)*43758.5453;return s-Math.floor(s)},hs=k=>{let h=7;for(const c of k)h=(h*31+c.charCodeAt(0))%100003;return h},cl=o=>JSON.parse(JSON.stringify(o));
+const nb=(i,d)=>{const x=i%BN,y=i/BN|0;return inb(x+D[d][0],y+D[d][1])?(y+D[d][1])*BN+x+D[d][0]:-1};
+/* ---------- generation (section 10) ---------- */
+function cand(){
+ const ed={},E=(x,y,d)=>inb(x+D[d][0],y+D[d][1])?ed[ek(x,y,d)]:'w',all=[];
+ for(let y=0;y<BN;y++)for(let x=0;x<BN;x++){if(x<BN-1)all.push([x,y,1]);if(y<BN-1)all.push([x,y,2])}
+ all.forEach(([x,y,d])=>ed[ek(x,y,d)]='w');
+ const inT=new Set([rr()*BN*BN|0]);
+ for(const u of shuf([...Array(BN*BN).keys()])){if(inT.has(u))continue;const nx={};let v=u;
+  while(!inT.has(v)){const x=v%BN,y=v/BN|0,d=pick([0,1,2,3].filter(d=>inb(x+D[d][0],y+D[d][1])));nx[v]=d;v=(y+D[d][1])*BN+x+D[d][0]}
+  v=u;while(!inT.has(v)){inT.add(v);const x=v%BN,y=v/BN|0,d=nx[v];ed[ek(x,y,d)]='f';v=(y+D[d][1])*BN+x+D[d][0]}}
+ const conn=(a,b,ex)=>{const s=new Set([a]),q=[a];while(q.length){const i=q.pop();for(let d=0;d<4;d++){const j=nb(i,d);if(j<0||s.has(j))continue;const k=ek(i%BN,i/BN|0,d);if(k===ex||ed[k]==='w')continue;s.add(j);q.push(j)}}return s.has(b)};
+ const doors=[],kinds=shuf([1,2,3]);
+ shuf(all.filter(([x,y,d])=>ed[ek(x,y,d)]==='f')).slice(0,3).forEach(([x,y,d],i)=>{const k=ek(x,y,d);ed[k]=kinds[i];doors.push({a:y*BN+x,b:y*BN+x+(d==1?1:BN),key:k,kind:kinds[i]})});
+ const touch=(px,py,self)=>px==0||py==0||px==BN||py==BN||[[px-1,py,'h'],[px,py,'h'],[px,py-1,'v'],[px,py,'v']].some(([x,y,t])=>{const k=x+','+y+','+t;return k!==self&&ed[k]==='w'});
+ for(let r=rr()<.5?1:2;r>0;r--){
+  const cs=all.filter(([x,y,d])=>{const k=ek(x,y,d);if(ed[k]!=='w')return false;const[p,q]=d==1?[[x+1,y],[x+1,y+1]]:[[x,y+1],[x+1,y+1]];return touch(...p,k)&&touch(...q,k)});
+  if(!cs.length)return null;
+  const[x,y,d]=pick(cs),k=ek(x,y,d),a=y*BN+x,b=a+(d==1?1:BN),before=new Set(doors.filter(o=>conn(o.a,o.b,o.key)).map(o=>o.key));
+  ed[k]='f';const nw=doors.filter(o=>conn(o.a,o.b,o.key)&&!before.has(o.key));
+  if(nw.length&&rr()<.5){const o=pick(nw);ed[k]=o.kind;doors.push({a,b,key:k,kind:o.kind})}}
+ const pas=i=>[0,1,2,3].filter(d=>nb(i,d)>=0&&E(i%BN,i/BN|0,d)!=='w').length,pool=[...Array(BN*BN).keys()],tp=[];
+ while(tp.length<(LV=='easy'?3:6)){const w=pool.map(i=>2**(pas(i)-1)),s=w.reduce((a,b)=>a+b);let r=rr()*s,j=0;while(r>=w[j]){r-=w[j];j++}tp.push(pool.splice(j,1)[0])}
+ let loops;if(LV=='easy')loops=[tp];else if(LV=='medium')loops=rr()<.5?[tp.slice(0,3),tp.slice(3)]:[tp.slice(0,2),tp.slice(2,4),tp.slice(4)];
+ else loops=rr()<.5?[[tp[0],tp[1],tp[2]],[tp[0],tp[3],tp[4],tp[5]]]:[[tp[0],tp[1]],[tp[0],tp[2]],tp.slice(3)];
+ const nxt={},tg=[];let sn=-1;
+ loops.forEach(l=>l.forEach((t,i)=>{const n=l[(i+1)%l.length];if(LV=='hard'&&t===tp[0]){sn=t;tg.push(n);nxt[t]=tg[0]}else nxt[t]=n}));
+ const uf=[],f=i=>uf[i]==i?i:uf[i]=f(uf[i]),un=(a,b)=>uf[f(a)]=f(b);
+ const mk=t=>{for(let i=0;i<BN*BN;i++)uf[i]=i;for(const[x,y,d]of all)if(ed[ek(x,y,d)]==='f'&&(t||!((y*BN+x in nxt)||(y*BN+x+(d==1?1:BN) in nxt))))un(y*BN+x,y*BN+x+(d==1?1:BN));if(t){for(const i in nxt)un(+i,nxt[i]);if(sn>=0)un(sn,tg[1])}return[...Array(BN*BN).keys()].map(f)};
+ const area=mk(1),sub=mk(0),grp={};area.forEach((r,i)=>(grp[r]=grp[r]||[]).push(i));
+ const ars=Object.values(grp),isT=i=>i in nxt,A=ars.filter(a=>a.some(isT)).sort((a,b)=>b.length-a.length)[0];
+ const oth=shuf(ars.filter(a=>a!==A)).sort((a,b)=>a.length-b.length);if(oth.length>3)return null;
+ const B=oth[0],rest=oth.slice(1).reverse(),C=rest[0],Dd=rest[1],used=new Set(),opens=[];
+ for(const X of[B,C,Dd].filter(Boolean)){const s=new Set(X),ks=[...new Set(doors.filter(o=>s.has(o.a)!==s.has(o.b)).map(o=>o.kind))].filter(k=>!used.has(k));if(!ks.length)return null;const k=pick(ks);used.add(k);opens.push(k)}
+ const occ={};
+ const place=(X,v)=>{const so=new Set(Object.keys(occ).map(i=>sub[i])),free=X.filter(i=>!isT(i)&&!(i in occ));if(!free.length)return false;let t;
+  const dd=X!==A&&doors.filter(o=>X.includes(o.a)!==X.includes(o.b));
+  if(dd&&dd.length==1){const o=dd[0],st=X.includes(o.a)?o.a:o.b,dist={[st]:0},q=[st];
+   while(q.length){const i=q.shift();for(let d=0;d<4;d++){const j=nb(i,d);if(j>=0&&!(j in dist)&&E(i%BN,i/BN|0,d)==='f'){dist[j]=dist[i]+1;q.push(j)}}}
+   if(free.every(i=>i in dist)){const m=Math.max(...free.map(i=>dist[i]));t=pick(free.filter(i=>dist[i]==m))}}
+  if(t==null){const e=free.filter(i=>!so.has(sub[i]));if(e.length){const sa=pick([...new Set(e.map(i=>sub[i]))]);t=pick(free.filter(i=>sub[i]==sa))}else t=pick(free)}
+  occ[t]=v;return t};
+ const start=place(A,'e'),fin=place(B||A,'f');if(start===false||fin===false)return null;
+ const kl=[];[B,C,Dd].forEach((X,i)=>{if(X)kl.push([opens[i],i==0?(C||A):i==1?(Dd||A):A])});
+ shuf([1,2,3].filter(k=>!used.has(k))).forEach(k=>kl.push([k,A]));
+ for(const[k,X]of kl)if(place(X,'k'+k)===false)return null;
+ const set=rr()*3|0,ids=[0,1,2];if(rr()<.1)ids[rr()*3|0]=3;
+ for(const i of ids)if(place([...Array(BN*BN).keys()],'d:'+set+':'+i)===false)return null;
+ const app=[...Array(BN*BN)].map((_,i)=>isT(i)?'t':occ[i]||'e');
+ for(const i in nxt){const op=[0,1,2,3].filter(d=>E(i%BN,i/BN|0,d)==='f');if(!op.length&&[0,1,2,3].filter(d=>typeof E(i%BN,i/BN|0,d)=='number').length==1)return null;if(op.length==1){const j=nb(+i,op[0]);if(j in nxt&&(nxt[j]==i||(j==sn&&tg[1]==i)))return null}}
+ const par0=rr()<.5?0:1,solve=sk=>{const seen=new Set([start*32+par0]),q=[[start,0,par0]];while(q.length){const[p,m,pr]=q.pop();if(p==fin)return true;
+  for(let d=0;d<4;d++){const e=E(p%BN,p/BN|0,d);if(e==='w'||(typeof e=='number'&&!(m>>e&1)))continue;let t=nb(p,d);if(t<0)continue;let np=pr;if(t in nxt){if(t===sn){t=tg[pr];np=pr^1}else t=nxt[t]}let nm=m;const a=app[t];if(a[0]=='k'&&+a[1]!=sk)nm|=1<<a[1];const id=(t*16+nm)*2+np;if(!seen.has(id)){seen.add(id);q.push([t,nm,np])}}}return false};
+ if(!solve(0)||[1,2,3].filter(k=>!solve(k)).length<2)return null;
+ return{ed,app,start,fin,nxt,E,sn,tg,par:par0,loops}}
+const gen=()=>{for(;;){const g=cand();if(g)return g}};
+/* ---------- state ---------- */
+let G,maps,arrows,mask,P,live,cam={x:0,y:0,z:44},cheat=false,anim,drag,pan,W=0,H=0,btns=[],won=false,NID=0;const nid=()=>++NID;
+const RM=['','I','II','III'],DM=[[["You pet a kitten!","A kitten rubs against your leg.","Mew! A kitten!"],["A puppy licks your hand!","You scratch a puppy behind the ears.","Woof! A puppy wags its tail."],["A bird flutters away.","Tweet! A bird hops past.","You startle a bird."],["Oops, a fish out of water!","A fish flops in the grass.","You admire a fish."]],[["You bump into a pine tree.","A pine tree smells of resin.","Ouch, a pine tree!"],["You pat a leafy tree.","You bump a leafy tree.","Rustling leaves above you."],["You push through a shrub.","A shrub scratches your sleeve.","You brush past a shrub."],["You bump a dead tree.","A bare snag creaks.","You stub your toe on a snag."]],[["You smell a daisy.","A daisy! She loves me, she loves me not...","You almost step on a daisy."],["A leaf crunches underfoot.","You pick up a leaf, then drop it.","A leaf drifts past."],["Oops, a shroom!","You wisely leave the mushroom alone.","A mushroom with a spotty cap."],["You kick a pine cone.","A pine cone rolls away.","You almost pocket a pine cone."]]];
+const SETS=[['kitten','puppy','bird','fish'],['conifer','decid','shrub','snag'],['daisy','leaf','mushroom','cone']];
+function msg(t){$('msg').textContent=t}
+function inv(){[...$('inv').children].forEach((s,i)=>s.classList.toggle('on',!!(mask>>(i+1)&1)))}
+function newGame(lv){LV=lv;BN=lv=='easy'&&rr()<.5?4:5;G=gen();G.ids={};G.loops.forEach((l,li)=>l.forEach((t,i)=>{const q=(i+1)+"'".repeat(li);G.ids[t]=G.ids[t]?G.ids[t]+'/'+q:q}));mask=0;arrows=[];won=false;const id=nid(),sx=G.start%BN,sy=G.start/BN|0;P={x:sx,y:sy};
+ live={id,selfId:id,ox:0,oy:0,tiles:{'0,0':{a:'e'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-sx,-sy],undo:null};maps=[live];cam={x:.5,y:.5,z:44};anim=null;inv();$('lv').textContent=' · '+lv[0].toUpperCase()+lv.slice(1)+(lv=='easy'?', '+BN+' × '+BN:'');msg('New labyrinth. You are somewhere on it, but where?')}
+const bbox=m=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k in m.tiles){const[x,y]=k.split(',').map(Number);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return[a+m.ox,b+m.oy,c+m.ox,d+m.oy]};
+function spot(fx,fy){for(let n=0;;n++){const r=6+rr()*4+(n/12|0),a=rr()*6.283,cx=Math.round(fx+r*Math.cos(a)),cy=Math.round(fy+r*Math.sin(a));
+ if(maps.every(m=>{const[a,b,c,d]=bbox(m);return c<cx-3||a>cx+3||d<cy-3||b>cy+3}))return[cx,cy]}}
+const ow=m=>m.own||(m.own={t:{},e:{}});
+function step(d){const L=live,i=P.y*BN+P.x,e=G.E(P.x,P.y,d),k=ek(L.px,L.py,d);
+ if(e==='w'){ow(L).e[k]=L.edges[k]='w';return msg('A wall.')}
+ if(typeof e=='number'&&!(mask>>e&1)){ow(L).e[k]=L.edges[k]=e;return msg('A locked door. It needs key '+RM[e]+' ('+e+(e==1?' tooth':' teeth')+').')}
+ ow(L).e[k]=L.edges[k]=e;cheat=false;const pk=L.px+','+L.py;if(L.tiles[pk]&&L.tiles[pk].a[0]=='k')L.tiles[pk].dim=true;
+ P.x+=D[d][0];P.y+=D[d][1];L.px+=D[d][0];L.py+=D[d][1];const ti=P.y*BN+P.x,a=G.app[ti];const had=a[0]=='k'&&(mask>>a[1]&1),kk=L.px+','+L.py,old=L.tiles[kk];L.tiles[kk]=old&&old.a[0]=='k'?(old.dim=false,old):{a:had&&LV!='easy'?'e':a};ow(L).t[kk]=L.tiles[kk].a;msg('');
+ if(a[0]=='k'&&!had){mask|=1<<a[1];inv();msg('You picked up key '+RM[a[1]]+' ('+a[1]+(a[1]==1?' tooth':' teeth')+').')}
+ if(a[0]=='k'&&had)msg('You already have key '+RM[a[1]]+'.');if(a[0]=='d'){const q=a.split(':');msg(pick(DM[q[1]][q[2]]))}if(a=='f'){won=true;msg('You reached the finish! Start a new game to play again.')}
+ if(a=='t'){let t2=G.nxt[ti];if(ti===G.sn){t2=G.tg[G.par];G.par^=1}const id=nid(),m0=L.members[L.selfId],[cx,cy]=spot(L.ox+L.px,L.oy+L.py);
+  const N={id,selfId:id,ox:cx,oy:cy,tiles:{'0,0':{a:'t'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-(t2%BN),-(t2/BN|0)],undo:null};
+  arrows.push({f:{id:L.selfId,x:L.px-m0[0],y:L.py-m0[1]},t:{id,x:0,y:0}});L.live=false;maps.push(N);live=N;P={x:t2%BN,y:t2/BN|0};glide(cx+.5,cy+.5);msg('Teleported! You lost your bearings.')}
+ follow()}
+function glide(x,y){anim={x0:cam.x,y0:cam.y,x1:x,y1:y,t0:performance.now()}}
+function follow(){if(anim)return;const x=sx(live.ox+live.px+.5),y=sy(live.oy+live.py+.5),m=90;
+ if(x<m)cam.x-=(m-x)/cam.z;if(x>W-m)cam.x+=(x-W+m)/cam.z;if(y<m)cam.y-=(m-y)/cam.z;if(y>H-m)cam.y+=(y-H+m)/cam.z}
+const sx=w=>(w-cam.x)*cam.z+W/2,sy=w=>(w-cam.y)*cam.z+H/2,wx=s=>(s-W/2)/cam.z+cam.x,wy=s=>(s-H/2)/cam.z+cam.y;
+/* ---------- merging (section 6, 8) ---------- */
+function check(m,t){const sx=m.ox-t.ox,sy=m.oy-t.oy,eq=(a,b)=>a===b||(a=='t'&&b=='t')||(LV!='easy'&&((a[0]=='k'&&b=='e')||(a=='e'&&b[0]=='k')));
+ for(const k in m.tiles){const[x,y]=k.split(',').map(Number),o=t.tiles[(x+sx)+','+(y+sy)];if(o&&!eq(o.a,m.tiles[k].a))return{ok:false,msg:'Conflict: two different tiles would overlap.'}}
+ for(const k in m.edges){const[x,y,o]=k.split(','),v=t.edges[(+x+sx)+','+(+y+sy)+','+o];if(v!==undefined&&v!==m.edges[k])return{ok:false,msg:'Conflict: a wall, door or passage does not match.'}}
+ const a=bbox(m),b=bbox(t);if(Math.max(a[2],b[2])-Math.min(a[0],b[0])>BN-1||Math.max(a[3],b[3])-Math.min(a[1],b[1])>BN-1)return{ok:false,msg:'The merged map would be larger than '+BN+' × '+BN+'.'};return{ok:true}}
+function evalDrop(m,c){const hits=new Set();
+ for(const k in m.tiles){const[x,y]=k.split(',').map(Number);for(const o of maps)if(o!==m&&o.tiles[(x+m.ox-o.ox)+','+(y+m.oy-o.oy)])hits.add(o)}
+ if(!hits.size)return{kind:'blank'};
+ const t=maps.find(o=>o!==m&&o.tiles[(c[0]-o.ox)+','+(c[1]-o.oy)]);
+ if(!t)return{kind:'bad',msg:'Maps may not overlap without merging.'};
+ if(hits.size>1)return{kind:'bad',msg:'The map also touches a third map.'};
+ const r=check(m,t);return r.ok?{kind:'merge',t}:{kind:'bad',msg:r.msg}}
+function doMerge(m,t,orig){const sx=m.ox-t.ox,sy=m.oy-t.oy,sM=cl(m);sM.ox=orig[0];sM.oy=orig[1];const sT=cl(t),tiles=cl(t.tiles),edges=cl(t.edges),mem=cl(t.members);
+ for(const k in m.tiles){const[x,y]=k.split(',').map(Number),kk=(x+sx)+','+(y+sy);if(tiles[kk]){const o=tiles[kk],q=m.tiles[k];if(q.a[0]=='k'&&o.a=='e')tiles[kk]={a:q.a,dim:true};else o.dim=o.dim||q.dim}else tiles[kk]=cl(m.tiles[k])}
+ for(const k in m.edges){const[x,y,o]=k.split(',');edges[(+x+sx)+','+(+y+sy)+','+o]=m.edges[k]}
+ for(const id in m.members)mem[id]=[m.members[id][0]+sx,m.members[id][1]+sy];
+ const N={id:nid(),selfId:m.live?m.selfId:t.selfId,ox:t.ox,oy:t.oy,tiles,edges,members:mem,live:m.live||t.live,undo:{A:sT,B:sM,s:[sx,sy]}};
+ const lp=m.live?m:t.live?t:null,s2=m.live?[sx,sy]:[0,0];if(lp){const o=lp.own||{t:{},e:{}};N.own={t:{},e:{}};for(const k in o.t){const[x,y]=k.split(',').map(Number);N.own.t[(x+s2[0])+','+(y+s2[1])]=o.t[k]}for(const k in o.e){const[x,y,q]=k.split(',');N.own.e[(+x+s2[0])+','+(+y+s2[1])+','+q]=o.e[k]}}
+ if(m.live){N.px=m.px+sx;N.py=m.py+sy;N.d=[m.d[0]+sx,m.d[1]+sy]}else if(t.live){N.px=t.px;N.py=t.py;N.d=t.d}
+ const i=maps.indexOf(t);maps=maps.filter(x=>x!==m&&x!==t);maps.splice(Math.min(i,maps.length),0,N);if(N.live)live=N;msg('Maps merged.')}
+function undo(N){const{A,B,s}=N.undo;if(!N.live)A.live=B.live=false;const Pp=A.live?A:B.live?B:null,sh=Pp===B?s:[0,0];
+ if(Pp){for(const k in N.tiles){const[x,y]=k.split(',').map(Number);if(!A.tiles[k]&&!B.tiles[(x-s[0])+','+(y-s[1])])Pp.tiles[(x-sh[0])+','+(y-sh[1])]=cl(N.tiles[k])}
+  for(const k in N.edges){const[x,y,o]=k.split(',');if(A.edges[k]===undefined&&B.edges[(+x-s[0])+','+(+y-s[1])+','+o]===undefined)Pp.edges[(+x-sh[0])+','+(+y-sh[1])+','+o]=N.edges[k]}
+  Pp.own={t:{},e:{}};if(N.own){for(const k in N.own.t){const[x,y]=k.split(',').map(Number),kk=(x-sh[0])+','+(y-sh[1]);Pp.own.t[kk]=N.own.t[k];if(N.tiles[k])Pp.tiles[kk]={a:N.own.t[k],dim:N.tiles[k].dim}}for(const k in N.own.e){const[x,y,q]=k.split(','),kk=(+x-sh[0])+','+(+y-sh[1])+','+q;Pp.own.e[kk]=N.own.e[k];Pp.edges[kk]=N.own.e[k]}}
+  Pp.px=N.px-sh[0];Pp.py=N.py-sh[1];Pp.d=[N.d[0]-sh[0],N.d[1]-sh[1]]}
+ const i=maps.indexOf(N);maps.splice(i,1,A,B);live=maps.find(m=>m.live);msg('Merge undone.')}
+/* ---------- drawing ---------- */
+const pc=document.createElement('canvas');pc.width=pc.height=880;
+(()=>{const p=pc.getContext('2d');p.fillStyle='#f1efe9';p.fillRect(0,0,880,880);
+ for(let i=0;i<1440;i++){const x=rr()*880,y=rr()*880,r=15+rr()*40,g=p.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,rr()<.5?'rgba(120,110,90,.05)':'rgba(255,255,255,.12)');g.addColorStop(1,'rgba(255,255,255,0)');p.fillStyle=g;p.fillRect(x-r,y-r,2*r,2*r)}
+ for(let i=0;i<28800;i++){p.fillStyle='rgba(90,80,60,'+rr()*.12+')';p.fillRect(rr()*880,rr()*880,1,1)}
+ p.strokeStyle='rgba(120,100,80,.12)';for(let i=0;i<480;i++){const x=rr()*880,y=rr()*880;p.beginPath();p.moveTo(x,y);p.quadraticCurveTo(x+rr()*8,y+rr()*8,x+rr()*14-7,y+rr()*14-7);p.stroke()}})();
+function wavy(a,b,c,d,s){const n=Math.max(3,Math.round(Math.hypot(c-a,d-b)*6)),nx=-(d-b),ny=c-a;ctx.beginPath();
+ for(let i=0;i<=n;i++){const u=i/n,w=(rn(s+i)-.5)*.05+Math.sin(u*9.4+s)*.012,X=a+(c-a)*u+nx*w,Y=b+(d-b)*u+ny*w;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)}ctx.stroke()}
+function edge(x,y,o,t,s,z){const h=o=='h',x2=h?x+1:x,y2=h?y:y+1;
+ if(t=='w'){wavy(x,y,x2,y2,s);if(z>=50)wavy(x,y,x2,y2,s+99);return}
+ ctx.setLineDash([.02,.06]);wavy(x,y,x2,y2,s);ctx.setLineDash([]);const mx=(x+x2)/2,my=(y+y2)/2;
+ for(let i=0;i<t;i++){const off=(i-(t-1)/2)*.09;ctx.beginPath();if(h){ctx.moveTo(mx+off,my-.12);ctx.lineTo(mx+off,my+.12)}else{ctx.moveTo(mx-.12,my+off);ctx.lineTo(mx+.12,my+off)}ctx.stroke()}}
+function icon(a,z,s){const d=z>=30,A=(x,y,r,s0=0,e=7)=>{ctx.moveTo(x+r*Math.cos(s0),y+r*Math.sin(s0));ctx.arc(x,y,r,s0,e)},L=(...p)=>{ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1])},PI=Math.PI;ctx.beginPath();
+ if(a=='t'){if(!d)A(0,0,.3);else{const o=.2;ctx.moveTo(.3,0);for(let i=1;i<=34;i++){const u=i/34*(6.283+o),r=.3+(rn(s+i)-.5)*.03+(i>30?(i-30)*.01:0);ctx.lineTo(r*Math.cos(u),r*Math.sin(u))}}}
+ else if(a=='f'){L(0,-.32,.015,.1);A(0,.27,.03)}
+ else if(a[0]=='k'){const n=+a[1];A(0,-.25,.16);L(0,-.09,0,.34);for(let i=0;i<n;i++)L(0,.34-i*.1,.14,.34-i*.1)}
+ else{const[,st,id]=a.split(':'),n=SETS[st][id],ell=(x,y,rx,ry)=>{ctx.moveTo(x+rx,y);ctx.ellipse(x,y,rx,ry,0,0,7)};
+  switch(n){
+  case'kitten':A(0,.02,.28);L(-.25,-.12,-.26,-.38,-.07,-.24);L(.25,-.12,.26,-.38,.07,-.24);A(-.1,-.04,.02);A(.1,-.04,.02);A(-.05,.07,.05,0,PI);A(.05,.07,.05,0,PI);if(d){L(-.28,.03,-.42,0);L(-.28,.08,-.42,.12);L(.28,.03,.42,0);L(.28,.08,.42,.12)}break;
+  case'puppy':A(0,0,.25);ell(-.3,.04,.07,.17);ell(.3,.04,.07,.17);A(-.09,-.05,.02);A(.09,-.05,.02);A(0,.07,.04);if(d)L(0,.11,0,.16);break;
+  case'bird':ell(0,.05,.25,.17);A(.2,-.12,.1);L(.3,-.13,.4,-.1,.3,-.08);L(-.25,.02,-.4,-.08,-.38,.1);L(-.04,.22,-.04,.34);L(.06,.22,.06,.34);if(d)A(-.02,.05,.1,3.4,5.6);break;
+  case'fish':ell(0,0,.26,.15);L(-.24,0,-.4,-.13,-.4,.13,-.24,0);A(.14,-.03,.02);if(d)A(0,0,.08,-1,1);break;
+  case'conifer':L(0,-.38,0,.38);for(const y of[-.25,-.05,.15]){L(0,y,-.22,y+.14);L(0,y,.22,y+.14)}break;
+  case'decid':A(0,-.3,.12);A(0,-.03,.15);L(0,.12,0,.38);break;
+  case'shrub':A(-.17,0,.13,PI/2,PI*1.5);A(0,-.12,.17,PI,2*PI);A(.17,0,.13,-PI/2,PI/2);L(-.17,.13,.17,.13);L(-.17,.13,-.07,.36);L(0,.13,0,.36);L(.17,.13,.07,.36);break;
+  case'snag':L(0,.38,0,-.35);L(0,.05,-.2,-.12);L(0,-.1,.18,-.25);if(d)L(0,.2,.15,.08);break;
+  case'daisy':for(let i=0;i<8;i++){const u=i*.785;A(.17*Math.cos(u),.17*Math.sin(u),.07)}A(0,0,.06);break;
+  case'leaf':ctx.moveTo(-.3,.3);ctx.quadraticCurveTo(-.35,-.3,.3,-.3);ctx.quadraticCurveTo(.35,.3,-.3,.3);if(d)L(-.28,.28,.2,-.2);break;
+  case'mushroom':A(0,-.05,.28,PI,2*PI);L(-.28,-.05,.28,-.05);L(-.1,-.05,-.1,.3,.1,.3,.1,-.05);if(d){A(-.1,-.15,.03);A(.1,-.12,.03)}break;
+  case'cone':ell(0,.02,.17,.27);if(d){L(-.15,-.1,.15,.14);L(.15,-.1,-.15,.14)}break}}
+ ctx.stroke()}
+function drawMap(m,cheatT){const z=cam.z;ctx.save();ctx.translate(sx(m.ox),sy(m.oy));ctx.scale(z,z);ctx.lineWidth=Math.max(1.3,z*.045)/z;ctx.strokeStyle=ctx.fillStyle=INK;ctx.lineCap=ctx.lineJoin='round';
+ for(const k in m.edges){const t=m.edges[k];if(t==='f')continue;const[x,y,o]=k.split(',');edge(+x,+y,o,t,hs(k),z)}
+ if(m.live){ctx.save();ctx.fillStyle='rgba(255,225,0,.55)';ctx.strokeStyle='rgba(70,60,0,.7)';ctx.lineWidth=1/z;ctx.fillRect(m.px+.08,m.py+.08,.84,.84);ctx.strokeRect(m.px+.08,m.py+.08,.84,.84);ctx.restore()}
+ for(const k in m.tiles){const[x,y]=k.split(',').map(Number),t=m.tiles[k],s=hs(k);ctx.save();ctx.translate(x+.5,y+.5);
+  if(t.a=='e'){ctx.beginPath();ctx.arc((rn(s)-.5)*.12,(rn(s+1)-.5)*.12,Math.max(.04,1.6/z),0,7);ctx.fill()}else{ctx.globalAlpha=t.dim?.35:1;icon(t.a,z,s);if(t.id&&z>=30){ctx.globalAlpha=1;ctx.scale(1/z,1/z);ctx.font='italic '+Math.round(z*.2)+'px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t.id,0,1)}}ctx.restore()}
+ ctx.restore()}
+function truth(){const tiles={},edges={};for(let i=0;i<BN*BN;i++){const a=G.app[i];tiles[i%BN+','+(i/BN|0)]={a,id:G.ids[i],dim:a[0]=='k'&&(mask>>a[1]&1)&&i!=P.y*BN+P.x}}
+ for(const k in G.ed)if(G.ed[k]!=='f')edges[k]=G.ed[k];for(let i=0;i<BN;i++){edges[ek(i,0,0)]='w';edges[ek(i,BN-1,2)]='w';edges[ek(0,i,3)]='w';edges[ek(BN-1,i,1)]='w'}
+ return{ox:live.ox+live.d[0],oy:live.oy+live.d[1],tiles,edges,px:P.x,py:P.y,live:true}}
+function arrowEp(e){for(const m of maps){const o=m.members[e.id];if(o)return[m.ox+e.x+o[0]+.5,m.oy+e.y+o[1]+.5]}}
+function drawArrow(ar){const a=arrowEp(ar.f),b=arrowEp(ar.t);if(!a||!b)return;const z=cam.z;ctx.strokeStyle='#7a3fb5';ctx.lineWidth=Math.max(1.5,z*.035);ctx.beginPath();
+ if(a[0]==b[0]&&a[1]==b[1]){ctx.arc(sx(a[0])+z*.22,sy(a[1])-z*.22,z*.2,0,7);ctx.stroke();return}
+ const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,s=.3,p0=[a[0]+ux*s,a[1]+uy*s],p1=[b[0]-ux*s,b[1]-uy*s],c=[(a[0]+b[0])/2-uy*l*.18,(a[1]+b[1])/2+ux*l*.18];
+ ctx.moveTo(sx(p0[0]),sy(p0[1]));ctx.quadraticCurveTo(sx(c[0]),sy(c[1]),sx(p1[0]),sy(p1[1]));ctx.stroke();
+ const tx=p1[0]-c[0],ty=p1[1]-c[1],tl=Math.hypot(tx,ty)||1,vx=tx/tl,vy=ty/tl,h=Math.max(6,z*.16);ctx.beginPath();
+ for(const sg of[-1,1]){ctx.moveTo(sx(p1[0]),sy(p1[1]));ctx.lineTo(sx(p1[0])-h*(vx*.87-sg*vy*.5),sy(p1[1])-h*(vy*.87+sg*vx*.5))}ctx.stroke()}
+function draw(now){requestAnimationFrame(draw);
+ if(anim){const u=Math.min(1,(now-anim.t0)/700),e=u<.5?2*u*u:1-2*(1-u)*(1-u);cam.x=anim.x0+(anim.x1-anim.x0)*e;cam.y=anim.y0+(anim.y1-anim.y0)*e;if(u>=1)anim=null}
+ const z=cam.z;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);const pat=ctx.createPattern(pc,'repeat');pat.setTransform(new DOMMatrix().translate(sx(0),sy(0)).scale(20*z/880));ctx.fillStyle=pat;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='rgba(120,160,210,.35)';ctx.lineWidth=1;ctx.beginPath();
+ for(let x=Math.floor(wx(0));x<=wx(W);x++){const X=Math.round(sx(x))+.5;ctx.moveTo(X,0);ctx.lineTo(X,H)}
+ for(let y=Math.floor(wy(0));y<=wy(H);y++){const Y=Math.round(sy(y))+.5;ctx.moveTo(0,Y);ctx.lineTo(W,Y)}ctx.stroke();
+ btns=[];const order=maps.filter(m=>m!==(drag&&drag.m)).concat(drag?[drag.m]:[]);
+ for(const m of order){if(m.live&&cheat)drawMap(truth());else drawMap(m);
+  if(m.undo&&!(drag&&drag.m===m)){const b=bbox(m),X=sx(b[2]+1),Y=sy(b[1]);ctx.fillStyle='rgba(255,255,255,.85)';ctx.strokeStyle=INK;ctx.lineWidth=1;ctx.beginPath();ctx.arc(X,Y,10,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=INK;ctx.font='14px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↶',X,Y+1);btns.push({x:X,y:Y,m})}}
+ arrows.forEach(drawArrow);
+ if(drag&&drag.res){const b=bbox(drag.m),c={blank:'rgba(110,110,110,.7)',merge:'#2a9d3f',bad:'#d33'}[drag.res.kind];ctx.save();ctx.strokeStyle=c;ctx.shadowColor=c;ctx.shadowBlur=10;ctx.lineWidth=3;ctx.strokeRect(sx(b[0])-3,sy(b[1])-3,(b[2]-b[0]+1)*z+6,(b[3]-b[1]+1)*z+6);ctx.restore()}}
+/* ---------- input ---------- */
+function resize(){const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio}
 addEventListener('resize',resize);
-resize();makePaper();newGame();draw();
+const zoom=(f,px=W/2,py=H/2)=>{const a=wx(px),b=wy(py);cam.z=Math.max(12,Math.min(90,cam.z*f));cam.x=a-(px-W/2)/cam.z;cam.y=b-(py-H/2)/cam.z};
+cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoom(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const pts=new Map();let pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,pt(e));
+ if(pts.size==2){if(drag){drag.m.ox=drag.orig[0];drag.m.oy=drag.orig[1];drag=null;msg('')}pan=null;anim=null;const[a,b]=[...pts.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,z:cam.z,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2};return}
+ if(pts.size>2)return;
+ const[x,y]=pt(e);anim=null;
+ for(const b of btns)if(Math.hypot(b.x-x,b.y-y)<12){undo(b.m);return}
+ const cx=Math.floor(wx(x)),cy=Math.floor(wy(y));
+ for(let i=maps.length-1;i>=0;i--){const m=maps[i];if(m.live&&cheat)continue;const g=[cx-m.ox,cy-m.oy];if(m.tiles[g[0]+','+g[1]]){drag={m,g,orig:[m.ox,m.oy],res:null};maps.splice(i,1);maps.push(m);return}}
+ pan={x,y,cx:cam.x,cy:cam.y}});
+cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,pt(e));
+ if(pinch){if(pts.size>=2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,X=wx(pinch.mx),Y=wy(pinch.my);cam.z=Math.max(12,Math.min(90,pinch.z*d/pinch.d));cam.x=X-(mx-W/2)/cam.z;cam.y=Y-(my-H/2)/cam.z;pinch.mx=mx;pinch.my=my}return}
+ const[x,y]=pt(e);
+ if(drag){const c=[Math.floor(wx(x)),Math.floor(wy(y))];drag.m.ox=c[0]-drag.g[0];drag.m.oy=c[1]-drag.g[1];drag.res=evalDrop(drag.m,c);msg(drag.res.msg||'')}
+ else if(pan){cam.x=pan.cx-(x-pan.x)/cam.z;cam.y=pan.cy-(y-pan.y)/cam.z}});
+const up=e=>{pts.delete(e.pointerId);if(pinch){if(pts.size<2)pinch=null;return}if(drag){const{m,res,orig}=drag;drag=null;if(res&&res.kind=='merge')doMerge(m,res.t,orig);else if(res&&res.kind=='bad'){m.ox=orig[0];m.oy=orig[1];msg((res.msg||'')+' The map jumped back.')}}pan=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(d>=0){e.preventDefault();step(d)}});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>step(+b.dataset.d));
+$('e1').onclick=()=>newGame('easy');$('e2').onclick=()=>newGame('medium');$('e3').onclick=()=>newGame('hard');$('zi').onclick=()=>zoom(1.25);$('zo').onclick=()=>zoom(.8);$('ch').onclick=()=>cheat=!cheat;
+$('cm').onclick=()=>glide(live.ox+live.px+.5,live.oy+live.py+.5);
+$('fa').onclick=()=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;maps.forEach(m=>{const q=bbox(m);a=Math.min(a,q[0]);b=Math.min(b,q[1]);c=Math.max(c,q[2]+1);d=Math.max(d,q[3]+1)});
+ cam.z=Math.max(12,Math.min(90,Math.min(W/(c-a+2),H/(d-b+2))));glide((a+c)/2,(b+d)/2)};
+resize();newGame('easy');requestAnimationFrame(draw);
 </script></body></html>
