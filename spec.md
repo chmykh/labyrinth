@@ -14,7 +14,7 @@ The level is chosen with the buttons Easy, Medium, Hard (section 9) and holds un
 
 - **Easy.** Exactly 3 teleports in one loop (1→2→3→1). The board is 4 x 4 with probability 1/2, otherwise 5 x 5. A collected key stays on the map, dimmed, on every map (section 3). **The board size is shown to the player in the header** next to the level name (for example "Easy, 4 × 4"); on medium and hard the header shows only the level name, because the board is always 5 × 5.
 - **Medium.** 6 teleports; with equal probability two loops of 3, or three loops of 2 (in a loop of 2 the two teleports lead to each other). **Keys:** a key is shown when first collected and stays dimmed on that live map and later on that fragment. On any other map (a later live map or another fragment) a key that is already collected is not shown: entering its tile gives an ordinary pen dot there. A key tile and an empty tile count as **equal** when maps are compared for merging; a merged tile that is a key on one map and a dot on the other shows the key, dimmed.
-- **Hard.** Like medium, but one random teleport is **sneaky**: it belongs to two different loops, so there are 6 teleports in total, either two loops of 3 and 4 sharing the sneaky one, or three loops (2, 2 and 3) where the two loops of 2 share the sneaky one. It leads to one of two target tiles (the next teleport in each of its loops). The first target is chosen at random at game start, then the two targets **strictly alternate** on every use. Which target was used is not shown (the jump arrow shows only the jump made).
+- **Hard.** Like medium, but one random teleport is **sneaky**: it belongs to two different loops, so there are 6 teleports in total, either two loops of 3 and 4 sharing the sneaky one, or three loops (2, 2 and 3) where the sneaky one is shared either by the two loops of 2 or by one loop of 2 and the loop of 3 (equal probability). It leads to one of two target tiles (the next teleport in each of its loops). The first target is chosen at random at game start, then the two targets **strictly alternate** on every use. Which target was used is not shown (the jump arrow shows only the jump made).
 
 ## 2. Board and tiles
 
@@ -25,7 +25,7 @@ The level is chosen with the buttons Easy, Medium, Hard (section 9) and holds un
   - Set 1: kitten face (with a cheerful mouth shaped like ω, corners pointing up), puppy face, bird.
   - Set 2: coniferous tree, deciduous tree, shrub.
   - Set 3: daisy, leaf, mushroom.
-  - **Extra decoration.** Each set has one extra: fish (set 1), snag (set 2), pine cone (set 3). On New game, with probability 1/10, one of the 3 decorations (chosen at random) is replaced by the extra of the same set. At most one extra appears per game.
+  - **Extra decoration.** Each set has one extra: fish (set 1), snag (set 2), forest nut (set 3). On New game, with probability 1/10, one of the 3 decorations (chosen at random) is replaced by the extra of the same set. At most one extra appears per game.
   - All icons are very simplified, childish, hand drawn, outline only.
 - **Keys** come in 3 kinds, told apart by the number of teeth: one, two or three. A key tile holds one key.
 - Boundary between two adjacent tiles is one of: free passage; door; wall. A **door** is opened by the key with the same number of teeth.
@@ -46,18 +46,21 @@ The level is chosen with the buttons Easy, Medium, Hard (section 9) and holds un
 - **Status line.** A text line under the board describes what just happened, in plain sentences. Each new event replaces the previous text.
   - **Picking up a key:** names the key by its Roman numeral and tooth count, e.g. "You picked up key II (2 teeth)." Entering the tile of a key already held says so (e.g. "You already have key II.").
   - **Bumping a locked door:** says which key is needed, e.g. "A locked door. It needs key III (3 teeth)." Bumping a wall says "A wall."
-  - **Stepping on a decoration:** a short free-form sentence about that decoration, picked at random from a few variants per icon, e.g. kitten "You pet a kitten!", conifer "You bump into a pine tree.", mushroom "Oops, a shroom!". Every decoration icon has its own variants.
+  - **Stepping on a decoration:** a short free-form sentence about that decoration, picked at random from a few variants per icon, e.g. kitten "You pet a kitten!", conifer "You bump into a spruce tree.", mushroom "Oops, a shroom!". Every decoration icon has its own variants.
   - Other events (teleport, finish, merge, undo, rejected drop) keep their own messages.
+  - **Merge accepted:** the message says that the absence of conflicts does not prove the merge is true, and points to the ↶ button: "Maps merged. Nothing conflicts, but that doesn’t prove this is how they really fit. Press ↶ on the map to undo."
 
 ## 4. Knowledge, visibility and the main view
 
 - At the start, only the start tile is known. The player sees only tiles they have entered, and only boundaries they have bumped into or crossed.
 - **The player must not learn their position on the board.** The main view is one unlimited sheet of paper that scrolls (pan) in both directions and zooms. Zoom is 12 to 90 px per tile (default 44). Everything the player knows lies on this sheet as maps. The map the player is currently exploring is the **live map**; its first tile (game start, or the landing tile after a teleport) is where it began, and the live map grows around it.
 - Every teleport leaves the live map behind as a fragment on the sheet and starts a new, blank live map at the landing tile. The new live map is placed on a blank spot of the sheet, usually 6 to 10 tiles from the previous one (farther if other maps are in the way). **The spot is chosen without using the true jump**, so it reveals nothing about the real board, and the camera glides there in a fixed 0.7 s for every jump. The player is not told how far they jumped.
-- Camera: the view follows the player when they walk near the screen edge. Controls: drag empty paper to pan, wheel or ＋/− to zoom around the cursor, **two-finger pinch** on touch screens (zoom follows the distance between the fingers, around the midpoint between them; moving both fingers together pans; the same 12–90 px limits apply), **Center on me**, **Fit all**.
+- Camera: the view follows the player when they walk near the screen edge. Controls: drag empty paper to pan, wheel or ＋/− to zoom around the cursor, **two-finger pinch** on touch screens (zoom follows the distance between the fingers, around the midpoint between them; moving both fingers together pans; the same 12–90 px limits apply; a second finger landing cancels any map drag in progress and the map jumps back; after a pinch, a remaining finger does nothing until all fingers are lifted), **Center on me** (◎), **Fit all** (⤢).
 - The player's tile is shown by a yellow highlighter-style box (no icon, so tile decorations stay visible). **The box exists only on the live map.** When a teleport turns the live map into a fragment, the box is removed from it: a fragment never shows a highlighted tile, including the teleport tile the player stepped on. If a fragment is merged into the live map, the box is shown only on the player's current tile.
 - Unknown areas show blank notebook paper (see 4a). Known tiles show only their drawing (finish, teleport, decoration, key; a visited empty tile, including the start, is a pen dot). Known walls are wavy ink lines; known doors are dotted wavy lines crossed by one, two or three short strokes (matching the key's teeth).
-- The key inventory is shown above the board as I, II, III (one, two, three teeth); keys not yet held are faded.
+- **Header.** Info on the left: "Labyrinth", the level (with the board size on easy), and the key inventory, shown as "Keys:" followed by the held keys only (I, II, III for one, two, three teeth) or "Keys: none". Buttons on the right. If both do not fit on one row, the header has two rows: info, then buttons (still right-aligned).
+
+- **Statistics.** The bottom right corner shows "Moves: N" and "Teleports: N" for the current game (stacked on narrow screens). Moves counts every attempt to move (arrow key or on-screen button), including bumps into walls and locked doors. Teleports counts teleport jumps. Both reset on a new game; merging and undo do not change them.
 
 ## 4a. Visual style (hand-drawn)
 
@@ -66,6 +69,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 - **Color:** every graphic (walls, doors, keys, teleports, finish, decorations, dots) uses the same dark-blue ink as the walls. Exceptions: the paper background, the jump arrows (purple) and the player box (yellow). **No fills** are used in tile drawings; everything is outlined.
 - **Paper:** gray-white notebook paper with a rough texture (soft, very transparent blotches, grain, fibres) tiled over the whole sheet, and a pale blue grid. One grid cell equals one tile, aligned with the tile edges. **The texture and the grid are both attached to the sheet:** they move and scale with pan and zoom, together with the maps. The texture is a repeating tile that spans a fixed block of 20 × 20 grid cells in sheet coordinates, so at any zoom the grain, blotches and fibres keep their size relative to the tiles and slide under the cursor when the paper is dragged.
 - **Known tiles:** no background and no frame; a tile consists only of its image. A visited empty tile (and the start) is a small pen dot **close to the center** (small random offset, ±6% of a tile, stable between redraws). There is no scrap of paper behind a map.
+- **Very small zoom:** door strokes and key teeth are hard to count. Accepted: the current drawing works well enough.
 - **Walls:** slightly wavy ink lines (two pen passes at larger zoom). **Doors:** dotted wavy line crossed by 1, 2 or 3 short strokes.
 - **Icons:**
   - Finish: a hand-drawn exclamation mark.
@@ -74,6 +78,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
   - Decorations: see section 2 (three sets and extras).
     - **Conifer:** 7 straight strokes: one long vertical trunk, and 3 branches on each side, each pair symmetrical about the trunk, all branches of equal length, slanting **downward** and outward.
     - **Deciduous tree:** symmetrical about the vertical axis, like the digit 8: a smaller loop on top of a larger loop, touching at one point, with a single straight trunk stroke below the loops, **at the center**.
+    - **Forest nut:** a hazelnut: a rounded shell with a pointed tip, sitting in a cup-shaped husk with a zigzag rim (a straight rim below 30 px).
     - **Shrub:** a cloud outline (three bumps on top, a flat base) with three short strokes below it arranged like \ | /, converging downward. The strokes **start on the base line** of the cloud, so they touch it.
   - Below 30 px per tile a simpler drawing is used: teleport is a plain circle without wobble; decoration details (whiskers, wing, spots, veins, scales and similar) are omitted.
 - **Player:** yellow highlighter-style box with a thin dark outline.
@@ -90,14 +95,15 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 ## 6. Merging maps (player-driven)
 
 - The game never merges automatically; the player decides.
-- **Gesture:** grab a map by one known tile and drag it. The map snaps to the grid and the grabbed tile follows the cursor. The merge target is the map that has a known tile under the cursor; the two tiles are overlaid and the rest is aligned accordingly.
+- **Gesture:** grab a map by any known tile and drag it. The map snaps to the grid and the grabbed tile follows the cursor. The merge target is the map whose known tiles the dragged map's known tiles lie on; the grabbed tile does not have to be one of the shared tiles.
 - **Preview while dragging:** a soft outline around the dragged map is gray over blank paper, **green** if it can merge with the target, **red** if not. A short message under the board gives the reason.
 - **Drop:** on green the maps merge. On red the dragged map jumps back to where it was, with the reason. On blank paper the map simply stays where it was dropped.
-- **No overlap without merging:** dropping a map so that its known tiles lie on known tiles of any other map, without a valid merge, is red like a conflict and the map jumps back. This also applies to a third map the dragged map happens to touch.
+- **No overlap without merging:** known tiles may lie on known tiles of another map only as part of a valid merge. Overlapping two or more other maps at once is rejected: the outline is red and the map jumps back.
 - Tile rule: a tile known in only one map is taken as is. A tile known in both must be equal. Equal means the same appearance; any two teleports are equal; a key must have the same tooth count, and a collected key still counts as a key (on medium and hard a key also equals an empty tile, see 1a); a decoration must be the same icon of the same set (an extra never equals a regular decoration). The start looks like an empty tile, so it matches an empty tile.
 - Boundary rule: a wall, door (of a given kind) or free passage known in one map merges only if the other has the same type or does not know that boundary.
 - If the result would be wider or taller than 5 tiles, the merge is rejected.
 - Accepted: both maps are replaced by the merged map at the target's position. It can be dragged and merged again.
+- **Redraw after merge:** the wobble of walls and icons from the dragged map can change slightly after a merge (and back after undo). Accepted.
 - **The live map can be merged**, in either direction (drag an old map onto it or the live map onto an old map). The result stays the live map, keeps its frame, and the player keeps exploring inside it. **Explicit decision.** It makes teleports less punishing, which is accepted.
 - An accepted merge need not match the true labyrinth (it is only checked for consistency). This is an intentional part of the gameplay.
 - Mouse and finger drag both work (pointer events).
@@ -107,7 +113,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 - For each teleport jump there is one thin curved arrow (purple) from the teleport tile that was used, to the tile where the player landed, drawn on the board between the maps.
 - This includes the latest jump: its landing is on the live map, so it has an arrow too.
 - Arrows scale with zoom and follow their maps when these are dragged or merged. Merged maps can have several incoming or outgoing arrows, arrows to different maps, or an internal arrow (curved) inside one map. If both ends are the same tile, a small loop is drawn. Arrows stop just short of the tile centers so they do not cover the icons.
-- An arrow crossing other maps can cover parts of them.
+- An arrow crossing other maps can cover parts of them (accepted).
 
 ## 8. Undo of merges
 
@@ -120,11 +126,30 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 
 ## 9. Buttons
 
-- **Easy / Medium / Hard** (replacing New game): each starts a new game at that level with a new labyrinth and a new decoration set.
-- **＋ / −:** zoom. **Center on me:** the camera glides to the player. **Fit all:** zooms and centers so every map is visible.
-- **Cheat: show/hide map:** toggles a view of the true board in place of the live map: all tiles, walls (including the outer border), doors, and the player's real position, drawn in the same hand-drawn style (collected keys appear dimmed). The state is kept when a new game is started.
+- **Easy / Medium / Hard** (replacing New game): each starts a new game at that level with a new labyrinth and a new decoration set. Hover text: "Start a new easy / medium / hard game".
+- **＋ / −:** zoom. **Center on me (◎):** the camera glides to the player. **Fit all (⤢):** zooms and centers so every map is visible.
+- **Cheat 👁:** toggles a view of the true board in place of the live map: all tiles, walls (including the outer border), doors, and the player's real position, drawn in the same hand-drawn style (collected keys appear dimmed). The state is kept when a new game is started.
   - **Automatic off:** the cheat view is switched off as soon as the player successfully moves to another tile. Bumping a wall or a locked door does not switch it off. The player can switch it on again with the button.
-  - **Teleport ids (cheat view only).** Each teleport circle contains its id, written in the same ink and hand-drawn style, small enough to fit inside the circle. The ids follow the loops: the first loop is numbered **1, 2, 3** (1→2→3→1), the second **1', 2', 3'**, the third **1'', 2'', 3''** (a loop of 2 uses only 1 and 2). The number tells where stepping on it leads: to the next id in the same loop. A sneaky teleport is the first tile of both its loops and shows both ids, e.g. **1/1'**. Ids are not shown outside the cheat view, and below 30 px per tile they may be omitted like other small details.
+  - **Teleport ids (cheat view only).** Each teleport circle contains its id, written in the same ink and hand-drawn style, small enough to fit inside the circle. The ids follow the loops: the first loop is numbered **1, 2, 3** (1→2→3→1), the second **1', 2', 3'**, the third **1'', 2'', 3''** (a loop of 2 uses only 1 and 2). The number tells where stepping on it leads: to the next id in the same loop. A sneaky teleport is the first tile of both its loops and shows both ids, e.g. **1/1'**. Ids are not shown outside the cheat view, and below 30 px per tile they are omitted like other small details.
+- **? (next to Cheat):** opens a small popup with the game rules; closed by its Close button, Esc, or a click outside it. Arrow keys do not move the player while it is open.
+
+**Rules popup text (use verbatim in the game):**
+
+> **How to play**
+>
+> **Goal:** find the exit marked **!**. You don’t know where you are, so map the labyrinth as you go. Keys open doors: match the teeth to the strokes.
+>
+> **Size:** 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top.
+>
+> **Teleports:** stepping onto one sends you to another, and you start a new map. A teleport always leads to the same place, except for one on Hard, which alternates between two.
+>
+> **Landmarks:** animals, plants and mushrooms never move, and each appears only once. If two maps show the same one, it’s the same spot.
+>
+> **Maps:** drag a map and drop it onto another to merge them. A merge with no conflicts may still be wrong; ↶ undoes it.
+
+**Author and license line (use verbatim):** `(c) 2026 Alexander Serkov * GPL v2 * chmykh.ee * github.com/chmykh/labyrinth`
+
+It appears in two places in the HTML file: as a comment right after the doctype, and at the very bottom of the rules popup (small text, below the Close button). In the popup, `chmykh.ee` and `github.com/chmykh/labyrinth` are https links that open in a new tab; the visible text stays exactly as above.
 
 ## 10. Labyrinth generation
 
@@ -147,8 +172,8 @@ Steps 1 to 7 build one candidate maze with plain random choices; step 8 accepts 
 7. **Decorations:** a random set is chosen; three random free tiles get its three decorations, preferring a sub-area that holds no start, finish, key, or decoration yet. **Effect:** in the final maze no sub-area holds both a key and a decoration as long as some sub-area holds none of start, finish, key and decoration. With probability 1/10 one of them (random) is replaced by the set's extra.
 8. **Acceptance.** The candidate is accepted only if all of the following hold:
    - The placement of step 6 worked.
-   - **No dead-end lock:** no teleport tile has walls on 3 sides (the map edge, and a door, counts as a wall) while its 4th side is a teleport that leads back into this same tile (a sneaky teleport counts if either of its targets is this tile). A player landing there could only step to that teleport and be sent back, so they would be trapped even in a solvable maze.
-   - **No door trap:** no teleport tile has walls on 3 sides (the map edge counts as a wall) and a **door** on the 4th side. A player landing there without that door's key cannot leave, so such a candidate is rejected regardless of where the key is.
+   - **No dead-end lock:** a player landing on a teleport must not be able only to step onto teleports that send them back. Reject if (a) every free side of a teleport leads to a non-sneaky teleport whose next tile is this one (any number of free sides; e.g. two such neighbours of the sneaky teleport), or (b) the tile has exactly one free side and it leads to the sneaky teleport with this tile as one of its two targets. A sneaky neighbour does not count in (a) when there are other free sides, because its alternating target lets the player out.
+   - **No door trap:** every teleport tile has at least one side that is a free passage (walls, the map edge and doors do not count). Otherwise a player landing there without the right key cannot leave, so such a candidate is rejected regardless of where the keys are.
    - **Solvable:** a search over (position, keys held, next sneaky target), including teleports, finds the finish; the search starts from the randomly chosen first sneaky target.
    - **3 or 2 keys are needed:** for at least 2 keys, the finish cannot be reached when that key is ignored.
 
@@ -169,20 +194,3 @@ Steps 1 to 7 build one candidate maze with plain random choices; step 8 accepts 
 
 - Keep answers short (below one screen) unless elaboration is requested.
 - State assumptions after each version; make one change at a time.
-
-## 13. Summary of unsure items
-
-1. Dimmed keys after collection (testing aid) versus keys disappearing.
-2. Landing on a teleport never triggers it.
-3. ~~Pinch zoom unsupported on touch screens.~~ Now supported. A second finger landing cancels any map drag in progress (the map jumps back); after a pinch, a remaining finger does nothing until all fingers are lifted.
-4. Door strokes and key teeth are hard to count at very small zoom.
-5. The player box is yellow, not ink-colored.
-6. The finish is not guaranteed to be a dead end or far from the start.
-7. Tile wobble can change slightly after a merge.
-8. Arrows crossing other maps can cover parts of them.
-9. Where the next map lands can be more than 10 tiles away when the sheet is crowded.
-10. The paper texture repeats every 20 × 20 grid cells, so a repetition is unlikely to be noticed except when zoomed far out.
-11. Teleport ids in the cheat view are omitted below 30 px per tile (assumed, together with the other small details).
-12. On medium and hard, a key re-entered later is drawn as a dot on other maps, so a map can look as if no key was ever there.
-13. On hard, the player cannot tell which target the sneaky teleport used except by where they land.
-14. A 4 x 4 board makes the 5 x 5 map limit effectively 4 x 4; generation may reject more candidates there.

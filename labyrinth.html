@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- (c) 2026 Alexander Serkov * GPL v2 * chmykh.ee * github.com/chmykh/labyrinth -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Labyrinth</title>
@@ -8,17 +9,31 @@
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#22252b;--fg:#dfe6ff;--bt:#333844;--bd:#556}}
 :root[data-theme="dark"]{--bg:#22252b;--fg:#dfe6ff;--bt:#333844;--bd:#556}
 html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-#bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px}
+#bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 8px}
+#info{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}
+#btns{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin-left:auto}
 button{background:var(--bt);color:var(--fg);border:1px solid var(--bd);border-radius:6px;padding:5px 9px;font:inherit;cursor:pointer}
-#inv span{display:inline-block;min-width:22px;text-align:center;font:italic 700 17px Georgia,serif;opacity:.25;margin:0 3px;border-bottom:2px solid currentColor}#inv span.on{opacity:1}
+#inv{margin-left:8px}#inv b{font:italic 700 17px Georgia,serif;margin-left:6px}
+@media(max-width:480px){#stats{flex-direction:column;gap:0}#btns{gap:3px}#btns button{padding:5px 4px}}
+#help{max-width:min(360px,calc(100% - 48px));background:var(--bt);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:14px 18px;line-height:1.45}#help h2{margin:0;font-size:17px}#help form{text-align:right}#help footer{margin-top:10px;font-size:11px;text-align:center;opacity:.75}#help a{color:inherit}#help::backdrop{background:rgba(0,0,0,.4)}
 #c{flex:1;min-height:0;width:100%;touch-action:none;display:block}
-#msg{padding:5px 10px;min-height:20px}
-#pad{position:fixed;right:12px;bottom:calc(46px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:4px}
+#foot{position:relative;display:flex;align-items:flex-end;gap:10px;padding:5px 10px}
+#msg{flex:1;min-width:0;min-height:20px}
+#stats{display:flex;gap:12px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+#pad{position:absolute;right:12px;bottom:calc(100% + 10px);display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:4px}
 #pad button{padding:0;font-size:18px;opacity:.9}</style></head>
-<body><div id="bar"><b>Labyrinth</b><span id="lv"></span><span id="inv"><span>I</span><span>II</span><span>III</span></span>
-<button id="e1">Easy</button><button id="e2">Medium</button><button id="e3">Hard</button><button id="zi">＋</button><button id="zo">−</button><button id="cm">Center on me</button><button id="fa">Fit all</button><button id="ch">Cheat: show/hide map</button></div>
-<canvas id="c"></canvas><div id="msg">Arrow keys move you. Drag a map onto another to merge them.</div>
-<div id="pad"><span></span><button data-d="0">▲</button><span></span><button data-d="3">◀</button><button data-d="2">▼</button><button data-d="1">▶</button></div>
+<body><div id="bar"><div id="info"><b>Labyrinth</b><span id="lv"></span><span id="inv"></span></div>
+<div id="btns"><button id="e1" title="Start a new easy game">Easy</button><button id="e2" title="Start a new medium game">Medium</button><button id="e3" title="Start a new hard game">Hard</button><button id="zi" title="Zoom in">＋</button><button id="zo" title="Zoom out">−</button><button id="cm" title="Center on me" aria-label="Center on me">◎</button><button id="fa" title="Fit all" aria-label="Fit all">⤢</button><button id="ch" title="Cheat: show/hide map">Cheat 👁︎</button><button id="hb" title="Game rules" aria-label="Game rules">?</button></div></div>
+<dialog id="help" aria-labelledby="ht"><h2 id="ht">How to play</h2>
+<p><b>Goal:</b> find the exit marked <b>!</b>. You don’t know where you are, so map the labyrinth as you go. Keys open doors: match the teeth to the strokes.</p>
+<p><b>Size:</b> 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top.</p>
+<p><b>Teleports:</b> stepping onto one sends you to another, and you start a new map. A teleport always leads to the same place, except for one on Hard, which alternates between two.</p>
+<p><b>Landmarks:</b> animals, plants and mushrooms never move, and each appears only once. If two maps show the same one, it’s the same spot.</p>
+<p><b>Maps:</b> drag a map and drop it onto another to merge them. A merge with no conflicts may still be wrong; ↶ undoes it.</p>
+<form method="dialog"><button>Close</button></form>
+<footer>(c) 2026 Alexander Serkov * GPL v2 * <a href="https://chmykh.ee" target="_blank" rel="noopener">chmykh.ee</a> * <a href="https://github.com/chmykh/labyrinth" target="_blank" rel="noopener">github.com/chmykh/labyrinth</a></footer></dialog>
+<canvas id="c"></canvas><div id="foot"><div id="msg">Arrow keys move you. Drag a map onto another to merge them.</div><div id="stats"><span id="mv"></span><span id="tc"></span></div>
+<div id="pad"><span></span><button data-d="0">▲</button><span></span><button data-d="3">◀</button><button data-d="2">▼</button><button data-d="1">▶</button></div></div>
 <script>
 const $=i=>document.getElementById(i),cv=$('c'),ctx=cv.getContext('2d'),INK='#1a2a5c',D=[[0,-1],[1,0],[0,1],[-1,0]];
 let LV='easy',BN=5;const inb=(x,y)=>x>=0&&y>=0&&x<BN&&y<BN,ek=(x,y,d)=>d==0?x+','+y+',h':d==1?(x+1)+','+y+',v':d==2?x+','+(y+1)+',h':x+','+y+',v';
@@ -47,7 +62,7 @@ function cand(){
  const pas=i=>[0,1,2,3].filter(d=>nb(i,d)>=0&&E(i%BN,i/BN|0,d)!=='w').length,pool=[...Array(BN*BN).keys()],tp=[];
  while(tp.length<(LV=='easy'?3:6)){const w=pool.map(i=>2**(pas(i)-1)),s=w.reduce((a,b)=>a+b);let r=rr()*s,j=0;while(r>=w[j]){r-=w[j];j++}tp.push(pool.splice(j,1)[0])}
  let loops;if(LV=='easy')loops=[tp];else if(LV=='medium')loops=rr()<.5?[tp.slice(0,3),tp.slice(3)]:[tp.slice(0,2),tp.slice(2,4),tp.slice(4)];
- else loops=rr()<.5?[[tp[0],tp[1],tp[2]],[tp[0],tp[3],tp[4],tp[5]]]:[[tp[0],tp[1]],[tp[0],tp[2]],tp.slice(3)];
+ else loops=rr()<.5?[[tp[0],tp[1],tp[2]],[tp[0],tp[3],tp[4],tp[5]]]:rr()<.5?[[tp[0],tp[1]],[tp[0],tp[2]],tp.slice(3)]:[[tp[0],tp[1]],[tp[0],tp[2],tp[3]],tp.slice(4)];
  const nxt={},tg=[];let sn=-1;
  loops.forEach(l=>l.forEach((t,i)=>{const n=l[(i+1)%l.length];if(LV=='hard'&&t===tp[0]){sn=t;tg.push(n);nxt[t]=tg[0]}else nxt[t]=n}));
  const uf=[],f=i=>uf[i]==i?i:uf[i]=f(uf[i]),un=(a,b)=>uf[f(a)]=f(b);
@@ -72,32 +87,33 @@ function cand(){
  const set=rr()*3|0,ids=[0,1,2];if(rr()<.1)ids[rr()*3|0]=3;
  for(const i of ids)if(place([...Array(BN*BN).keys()],'d:'+set+':'+i)===false)return null;
  const app=[...Array(BN*BN)].map((_,i)=>isT(i)?'t':occ[i]||'e');
- for(const i in nxt){const op=[0,1,2,3].filter(d=>E(i%BN,i/BN|0,d)==='f');if(!op.length&&[0,1,2,3].filter(d=>typeof E(i%BN,i/BN|0,d)=='number').length==1)return null;if(op.length==1){const j=nb(+i,op[0]);if(j in nxt&&(nxt[j]==i||(j==sn&&tg[1]==i)))return null}}
+ for(const i in nxt){const op=[0,1,2,3].filter(d=>E(i%BN,i/BN|0,d)==='f');if(!op.length||op.every(d=>{const j=nb(+i,d);return j!==sn&&nxt[j]==i}))return null;if(op.length==1){const j=nb(+i,op[0]);if(j in nxt&&(nxt[j]==i||(j==sn&&tg[1]==i)))return null}}
  const par0=rr()<.5?0:1,solve=sk=>{const seen=new Set([start*32+par0]),q=[[start,0,par0]];while(q.length){const[p,m,pr]=q.pop();if(p==fin)return true;
   for(let d=0;d<4;d++){const e=E(p%BN,p/BN|0,d);if(e==='w'||(typeof e=='number'&&!(m>>e&1)))continue;let t=nb(p,d);if(t<0)continue;let np=pr;if(t in nxt){if(t===sn){t=tg[pr];np=pr^1}else t=nxt[t]}let nm=m;const a=app[t];if(a[0]=='k'&&+a[1]!=sk)nm|=1<<a[1];const id=(t*16+nm)*2+np;if(!seen.has(id)){seen.add(id);q.push([t,nm,np])}}}return false};
  if(!solve(0)||[1,2,3].filter(k=>!solve(k)).length<2)return null;
  return{ed,app,start,fin,nxt,E,sn,tg,par:par0,loops}}
 const gen=()=>{for(;;){const g=cand();if(g)return g}};
 /* ---------- state ---------- */
-let G,maps,arrows,mask,P,live,cam={x:0,y:0,z:44},cheat=false,anim,drag,pan,W=0,H=0,btns=[],won=false,NID=0;const nid=()=>++NID;
-const RM=['','I','II','III'],DM=[[["You pet a kitten!","A kitten rubs against your leg.","Mew! A kitten!"],["A puppy licks your hand!","You scratch a puppy behind the ears.","Woof! A puppy wags its tail."],["A bird flutters away.","Tweet! A bird hops past.","You startle a bird."],["Oops, a fish out of water!","A fish flops in the grass.","You admire a fish."]],[["You bump into a pine tree.","A pine tree smells of resin.","Ouch, a pine tree!"],["You pat a leafy tree.","You bump a leafy tree.","Rustling leaves above you."],["You push through a shrub.","A shrub scratches your sleeve.","You brush past a shrub."],["You bump a dead tree.","A bare snag creaks.","You stub your toe on a snag."]],[["You smell a daisy.","A daisy! She loves me, she loves me not...","You almost step on a daisy."],["A leaf crunches underfoot.","You pick up a leaf, then drop it.","A leaf drifts past."],["Oops, a shroom!","You wisely leave the mushroom alone.","A mushroom with a spotty cap."],["You kick a pine cone.","A pine cone rolls away.","You almost pocket a pine cone."]]];
-const SETS=[['kitten','puppy','bird','fish'],['conifer','decid','shrub','snag'],['daisy','leaf','mushroom','cone']];
+let G,maps,arrows,mask,P,live,cam={x:0,y:0,z:44},cheat=false,anim,drag,pan,W=0,H=0,btns=[],won=false,NID=0,moves=0,jumps=0;const nid=()=>++NID;
+const RM=['','I','II','III'],DM=[[["You pet a kitten!","A kitten rubs against your leg.","Mew! A kitten!"],["A puppy licks your hand!","You scratch a puppy behind the ears.","Woof! A puppy wags its tail."],["A bird flutters away.","Tweet! A bird hops past.","You startle a bird."],["Oops, a fish out of water!","A fish flops in the grass.","You admire a fish."]],[["You bump into a spruce tree.","A spruce tree smells of resin.","Ouch, a spruce tree!"],["You pat a leafy tree.","You bump a leafy tree.","Rustling leaves above you."],["You push through a shrub.","A shrub scratches your sleeve.","You brush past a shrub."],["You bump a dead tree.","A bare snag creaks.","You stub your toe on a snag."]],[["You smell a daisy.","A daisy! She loves me, she loves me not...","You almost step on a daisy."],["A leaf crunches underfoot.","You pick up a leaf, then drop it.","A leaf drifts past."],["Oops, a shroom!","You wisely leave the mushroom alone.","A mushroom with a spotty cap."],["You kick a forest nut.","A forest nut rolls away.","You almost pocket a forest nut."]]];
+const SETS=[['kitten','puppy','bird','fish'],['conifer','decid','shrub','snag'],['daisy','leaf','mushroom','nut']];
 function msg(t){$('msg').textContent=t}
-function inv(){[...$('inv').children].forEach((s,i)=>s.classList.toggle('on',!!(mask>>(i+1)&1)))}
-function newGame(lv){LV=lv;BN=lv=='easy'&&rr()<.5?4:5;G=gen();G.ids={};G.loops.forEach((l,li)=>l.forEach((t,i)=>{const q=(i+1)+"'".repeat(li);G.ids[t]=G.ids[t]?G.ids[t]+'/'+q:q}));mask=0;arrows=[];won=false;const id=nid(),sx=G.start%BN,sy=G.start/BN|0;P={x:sx,y:sy};
+function stats(){$('mv').textContent='Moves: '+moves;$('tc').textContent='Teleports: '+jumps}
+function inv(){$('inv').innerHTML='Keys:'+([1,2,3].filter(k=>mask>>k&1).map(k=>'<b>'+RM[k]+'</b>').join('')||' none')}
+function newGame(lv){LV=lv;BN=lv=='easy'&&rr()<.5?4:5;G=gen();G.ids={};G.loops.forEach((l,li)=>l.forEach((t,i)=>{const q=(i+1)+"'".repeat(li);G.ids[t]=G.ids[t]?G.ids[t]+'/'+q:q}));mask=0;arrows=[];won=false;moves=jumps=0;stats();const id=nid(),sx=G.start%BN,sy=G.start/BN|0;P={x:sx,y:sy};
  live={id,selfId:id,ox:0,oy:0,tiles:{'0,0':{a:'e'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-sx,-sy],undo:null};maps=[live];cam={x:.5,y:.5,z:44};anim=null;inv();$('lv').textContent=' · '+lv[0].toUpperCase()+lv.slice(1)+(lv=='easy'?', '+BN+' × '+BN:'');msg('New labyrinth. You are somewhere on it, but where?')}
 const bbox=m=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k in m.tiles){const[x,y]=k.split(',').map(Number);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return[a+m.ox,b+m.oy,c+m.ox,d+m.oy]};
 function spot(fx,fy){for(let n=0;;n++){const r=6+rr()*4+(n/12|0),a=rr()*6.283,cx=Math.round(fx+r*Math.cos(a)),cy=Math.round(fy+r*Math.sin(a));
  if(maps.every(m=>{const[a,b,c,d]=bbox(m);return c<cx-3||a>cx+3||d<cy-3||b>cy+3}))return[cx,cy]}}
 const ow=m=>m.own||(m.own={t:{},e:{}});
-function step(d){const L=live,i=P.y*BN+P.x,e=G.E(P.x,P.y,d),k=ek(L.px,L.py,d);
+function step(d){moves++;stats();const L=live,i=P.y*BN+P.x,e=G.E(P.x,P.y,d),k=ek(L.px,L.py,d);
  if(e==='w'){ow(L).e[k]=L.edges[k]='w';return msg('A wall.')}
  if(typeof e=='number'&&!(mask>>e&1)){ow(L).e[k]=L.edges[k]=e;return msg('A locked door. It needs key '+RM[e]+' ('+e+(e==1?' tooth':' teeth')+').')}
  ow(L).e[k]=L.edges[k]=e;cheat=false;const pk=L.px+','+L.py;if(L.tiles[pk]&&L.tiles[pk].a[0]=='k')L.tiles[pk].dim=true;
  P.x+=D[d][0];P.y+=D[d][1];L.px+=D[d][0];L.py+=D[d][1];const ti=P.y*BN+P.x,a=G.app[ti];const had=a[0]=='k'&&(mask>>a[1]&1),kk=L.px+','+L.py,old=L.tiles[kk];L.tiles[kk]=old&&old.a[0]=='k'?(old.dim=false,old):{a:had&&LV!='easy'?'e':a};ow(L).t[kk]=L.tiles[kk].a;msg('');
  if(a[0]=='k'&&!had){mask|=1<<a[1];inv();msg('You picked up key '+RM[a[1]]+' ('+a[1]+(a[1]==1?' tooth':' teeth')+').')}
  if(a[0]=='k'&&had)msg('You already have key '+RM[a[1]]+'.');if(a[0]=='d'){const q=a.split(':');msg(pick(DM[q[1]][q[2]]))}if(a=='f'){won=true;msg('You reached the finish! Start a new game to play again.')}
- if(a=='t'){let t2=G.nxt[ti];if(ti===G.sn){t2=G.tg[G.par];G.par^=1}const id=nid(),m0=L.members[L.selfId],[cx,cy]=spot(L.ox+L.px,L.oy+L.py);
+ if(a=='t'){jumps++;stats();let t2=G.nxt[ti];if(ti===G.sn){t2=G.tg[G.par];G.par^=1}const id=nid(),m0=L.members[L.selfId],[cx,cy]=spot(L.ox+L.px,L.oy+L.py);
   const N={id,selfId:id,ox:cx,oy:cy,tiles:{'0,0':{a:'t'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-(t2%BN),-(t2/BN|0)],undo:null};
   arrows.push({f:{id:L.selfId,x:L.px-m0[0],y:L.py-m0[1]},t:{id,x:0,y:0}});L.live=false;maps.push(N);live=N;P={x:t2%BN,y:t2/BN|0};glide(cx+.5,cy+.5);msg('Teleported! You lost your bearings.')}
  follow()}
@@ -110,12 +126,11 @@ function check(m,t){const sx=m.ox-t.ox,sy=m.oy-t.oy,eq=(a,b)=>a===b||(a=='t'&&b=
  for(const k in m.tiles){const[x,y]=k.split(',').map(Number),o=t.tiles[(x+sx)+','+(y+sy)];if(o&&!eq(o.a,m.tiles[k].a))return{ok:false,msg:'Conflict: two different tiles would overlap.'}}
  for(const k in m.edges){const[x,y,o]=k.split(','),v=t.edges[(+x+sx)+','+(+y+sy)+','+o];if(v!==undefined&&v!==m.edges[k])return{ok:false,msg:'Conflict: a wall, door or passage does not match.'}}
  const a=bbox(m),b=bbox(t);if(Math.max(a[2],b[2])-Math.min(a[0],b[0])>BN-1||Math.max(a[3],b[3])-Math.min(a[1],b[1])>BN-1)return{ok:false,msg:'The merged map would be larger than '+BN+' × '+BN+'.'};return{ok:true}}
-function evalDrop(m,c){const hits=new Set();
+function evalDrop(m){const hits=new Set();
  for(const k in m.tiles){const[x,y]=k.split(',').map(Number);for(const o of maps)if(o!==m&&o.tiles[(x+m.ox-o.ox)+','+(y+m.oy-o.oy)])hits.add(o)}
  if(!hits.size)return{kind:'blank'};
- const t=maps.find(o=>o!==m&&o.tiles[(c[0]-o.ox)+','+(c[1]-o.oy)]);
- if(!t)return{kind:'bad',msg:'Maps may not overlap without merging.'};
- if(hits.size>1)return{kind:'bad',msg:'The map also touches a third map.'};
+ if(hits.size>1)return{kind:'bad',msg:'The map overlaps more than one other map.'};
+ const[t]=hits;
  const r=check(m,t);return r.ok?{kind:'merge',t}:{kind:'bad',msg:r.msg}}
 function doMerge(m,t,orig){const sx=m.ox-t.ox,sy=m.oy-t.oy,sM=cl(m);sM.ox=orig[0];sM.oy=orig[1];const sT=cl(t),tiles=cl(t.tiles),edges=cl(t.edges),mem=cl(t.members);
  for(const k in m.tiles){const[x,y]=k.split(',').map(Number),kk=(x+sx)+','+(y+sy);if(tiles[kk]){const o=tiles[kk],q=m.tiles[k];if(q.a[0]=='k'&&o.a=='e')tiles[kk]={a:q.a,dim:true};else o.dim=o.dim||q.dim}else tiles[kk]=cl(m.tiles[k])}
@@ -124,7 +139,7 @@ function doMerge(m,t,orig){const sx=m.ox-t.ox,sy=m.oy-t.oy,sM=cl(m);sM.ox=orig[0
  const N={id:nid(),selfId:m.live?m.selfId:t.selfId,ox:t.ox,oy:t.oy,tiles,edges,members:mem,live:m.live||t.live,undo:{A:sT,B:sM,s:[sx,sy]}};
  const lp=m.live?m:t.live?t:null,s2=m.live?[sx,sy]:[0,0];if(lp){const o=lp.own||{t:{},e:{}};N.own={t:{},e:{}};for(const k in o.t){const[x,y]=k.split(',').map(Number);N.own.t[(x+s2[0])+','+(y+s2[1])]=o.t[k]}for(const k in o.e){const[x,y,q]=k.split(',');N.own.e[(+x+s2[0])+','+(+y+s2[1])+','+q]=o.e[k]}}
  if(m.live){N.px=m.px+sx;N.py=m.py+sy;N.d=[m.d[0]+sx,m.d[1]+sy]}else if(t.live){N.px=t.px;N.py=t.py;N.d=t.d}
- const i=maps.indexOf(t);maps=maps.filter(x=>x!==m&&x!==t);maps.splice(Math.min(i,maps.length),0,N);if(N.live)live=N;msg('Maps merged.')}
+ const i=maps.indexOf(t);maps=maps.filter(x=>x!==m&&x!==t);maps.splice(Math.min(i,maps.length),0,N);if(N.live)live=N;msg('Maps merged. Nothing conflicts, but that doesn’t prove this is how they really fit. Press ↶ on the map to undo.')}
 function undo(N){const{A,B,s}=N.undo;if(!N.live)A.live=B.live=false;const Pp=A.live?A:B.live?B:null,sh=Pp===B?s:[0,0];
  if(Pp){for(const k in N.tiles){const[x,y]=k.split(',').map(Number);if(!A.tiles[k]&&!B.tiles[(x-s[0])+','+(y-s[1])])Pp.tiles[(x-sh[0])+','+(y-sh[1])]=cl(N.tiles[k])}
   for(const k in N.edges){const[x,y,o]=k.split(',');if(A.edges[k]===undefined&&B.edges[(+x-s[0])+','+(+y-s[1])+','+o]===undefined)Pp.edges[(+x-sh[0])+','+(+y-sh[1])+','+o]=N.edges[k]}
@@ -160,7 +175,7 @@ function icon(a,z,s){const d=z>=30,A=(x,y,r,s0=0,e=7)=>{ctx.moveTo(x+r*Math.cos(
   case'daisy':for(let i=0;i<8;i++){const u=i*.785;A(.17*Math.cos(u),.17*Math.sin(u),.07)}A(0,0,.06);break;
   case'leaf':ctx.moveTo(-.3,.3);ctx.quadraticCurveTo(-.35,-.3,.3,-.3);ctx.quadraticCurveTo(.35,.3,-.3,.3);if(d)L(-.28,.28,.2,-.2);break;
   case'mushroom':A(0,-.05,.28,PI,2*PI);L(-.28,-.05,.28,-.05);L(-.1,-.05,-.1,.3,.1,.3,.1,-.05);if(d){A(-.1,-.15,.03);A(.1,-.12,.03)}break;
-  case'cone':ell(0,.02,.17,.27);if(d){L(-.15,-.1,.15,.14);L(.15,-.1,-.15,.14)}break}}
+  case'nut':ctx.moveTo(-.24,.04);ctx.bezierCurveTo(-.27,-.2,-.09,-.24,0,-.35);ctx.bezierCurveTo(.09,-.24,.27,-.2,.24,.04);if(d)L(-.3,.02,-.18,.11,-.09,.01,0,.11,.09,.01,.18,.11,.3,.02);else L(-.3,.02,.3,.02);ctx.moveTo(-.3,.02);ctx.bezierCurveTo(-.3,.41,.3,.41,.3,.02);break}}
  ctx.stroke()}
 function drawMap(m,cheatT){const z=cam.z;ctx.save();ctx.translate(sx(m.ox),sy(m.oy));ctx.scale(z,z);ctx.lineWidth=Math.max(1.3,z*.045)/z;ctx.strokeStyle=ctx.fillStyle=INK;ctx.lineCap=ctx.lineJoin='round';
  for(const k in m.edges){const t=m.edges[k];if(t==='f')continue;const[x,y,o]=k.split(',');edge(+x,+y,o,t,hs(k),z)}
@@ -179,6 +194,7 @@ function drawArrow(ar){const a=arrowEp(ar.f),b=arrowEp(ar.t);if(!a||!b)return;co
  const tx=p1[0]-c[0],ty=p1[1]-c[1],tl=Math.hypot(tx,ty)||1,vx=tx/tl,vy=ty/tl,h=Math.max(6,z*.16);ctx.beginPath();
  for(const sg of[-1,1]){ctx.moveTo(sx(p1[0]),sy(p1[1]));ctx.lineTo(sx(p1[0])-h*(vx*.87-sg*vy*.5),sy(p1[1])-h*(vy*.87+sg*vx*.5))}ctx.stroke()}
 function draw(now){requestAnimationFrame(draw);
+ const r=cv.getBoundingClientRect();if(r.width!==W||r.height!==H)resize();
  if(anim){const u=Math.min(1,(now-anim.t0)/700),e=u<.5?2*u*u:1-2*(1-u)*(1-u);cam.x=anim.x0+(anim.x1-anim.x0)*e;cam.y=anim.y0+(anim.y1-anim.y0)*e;if(u>=1)anim=null}
  const z=cam.z;ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);const pat=ctx.createPattern(pc,'repeat');pat.setTransform(new DOMMatrix().translate(sx(0),sy(0)).scale(20*z/880));ctx.fillStyle=pat;ctx.fillRect(0,0,W,H);
  ctx.strokeStyle='rgba(120,160,210,.35)';ctx.lineWidth=1;ctx.beginPath();
@@ -207,13 +223,14 @@ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(
 cv.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,pt(e));
  if(pinch){if(pts.size>=2){const[a,b]=[...pts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,X=wx(pinch.mx),Y=wy(pinch.my);cam.z=Math.max(12,Math.min(90,pinch.z*d/pinch.d));cam.x=X-(mx-W/2)/cam.z;cam.y=Y-(my-H/2)/cam.z;pinch.mx=mx;pinch.my=my}return}
  const[x,y]=pt(e);
- if(drag){const c=[Math.floor(wx(x)),Math.floor(wy(y))];drag.m.ox=c[0]-drag.g[0];drag.m.oy=c[1]-drag.g[1];drag.res=evalDrop(drag.m,c);msg(drag.res.msg||'')}
+ if(drag){const c=[Math.floor(wx(x)),Math.floor(wy(y))];drag.m.ox=c[0]-drag.g[0];drag.m.oy=c[1]-drag.g[1];drag.res=evalDrop(drag.m);msg(drag.res.msg||'')}
  else if(pan){cam.x=pan.cx-(x-pan.x)/cam.z;cam.y=pan.cy-(y-pan.y)/cam.z}});
 const up=e=>{pts.delete(e.pointerId);if(pinch){if(pts.size<2)pinch=null;return}if(drag){const{m,res,orig}=drag;drag=null;if(res&&res.kind=='merge')doMerge(m,res.t,orig);else if(res&&res.kind=='bad'){m.ox=orig[0];m.oy=orig[1];msg((res.msg||'')+' The map jumped back.')}}pan=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
-addEventListener('keydown',e=>{const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(d>=0){e.preventDefault();step(d)}});
+addEventListener('keydown',e=>{const d=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key);if(d>=0&&!$('help').open){e.preventDefault();step(d)}});
 document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>step(+b.dataset.d));
 $('e1').onclick=()=>newGame('easy');$('e2').onclick=()=>newGame('medium');$('e3').onclick=()=>newGame('hard');$('zi').onclick=()=>zoom(1.25);$('zo').onclick=()=>zoom(.8);$('ch').onclick=()=>cheat=!cheat;
+$('hb').onclick=()=>$('help').showModal();$('help').onclick=e=>{if(e.target===$('help'))$('help').close()};
 $('cm').onclick=()=>glide(live.ox+live.px+.5,live.oy+live.py+.5);
 $('fa').onclick=()=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;maps.forEach(m=>{const q=bbox(m);a=Math.min(a,q[0]);b=Math.min(b,q[1]);c=Math.max(c,q[2]+1);d=Math.max(d,q[3]+1)});
  cam.z=Math.max(12,Math.min(90,Math.min(W/(c-a+2),H/(d-b+2))));glide((a+c)/2,(b+d)/2)};
