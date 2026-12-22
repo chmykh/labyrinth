@@ -1,641 +1,330 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<html lang="en"><head><meta charset="utf-8">
 <title>Labyrinth</title>
+<meta name="claude:search" content="A 5x5 hand-drawn notebook labyrinth puzzle. You explore a maze you cannot see, collect colored keys, open doors and use teleports. After each teleport you lose your position, so you drag your old maps around the paper and merge them by hand. Looks like pen on grid paper.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#f4f1ea;--fg:#222;--panel:#fff;--line:#c9c2ad;--btn:#e4dfd0;
-  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1d22;--fg:#eee;--panel:#262932;--line:#444;--btn:#3a3e4a}}
-:root[data-theme="dark"]{--bg:#1b1d22;--fg:#eee;--panel:#262932;--line:#444;--btn:#3a3e4a}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
-#app{display:flex;gap:16px;justify-content:center;align-items:flex-start;padding:16px;flex-wrap:wrap}
-/* Left panel with miniatures: scrolls vertically only, never horizontally */
-#panel{width:170px;height:480px;overflow-y:auto;overflow-x:hidden;background:var(--panel);border:1px solid var(--line);border-radius:6px}
-#list{position:relative;padding:10px 0 10px 28px;display:flex;flex-direction:column;gap:16px}
-.item{display:flex;align-items:center;gap:4px}
-.item canvas{display:block;cursor:grab}
-.item button{width:22px;height:22px;padding:0;cursor:pointer}
-.ghost{position:fixed;pointer-events:none;opacity:.75;z-index:10}
-#center{display:flex;flex-direction:column;align-items:center;gap:8px}
-#board{touch-action:none;cursor:grab;max-width:100%;height:auto;border:2px solid var(--line);border-radius:4px}
-#keys{height:26px;display:flex;gap:6px;align-items:center}
-.sw{width:18px;height:18px;border-radius:50%;border:2px solid var(--fg)}
-#msg{min-height:20px;font-size:14px}
-button{background:var(--btn);color:var(--fg);border:1px solid var(--line);border-radius:4px;font-size:15px}
-#pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px);gap:4px}
-#pad button{font-size:20px}
-.row{display:flex;gap:8px}
-.row button{padding:6px 12px;cursor:pointer}
-</style>
-</head>
-<body>
-<div id="app">
-  <div id="center">
-    <div id="keys"></div>
-    <canvas id="board" width="640" height="500"></canvas>
-    <div class="row"><button id="zin">＋</button><button id="zout">−</button><button id="ctr">Center on me</button><button id="fit">Fit all</button></div>
-    <div id="msg"></div>
-    <div id="pad">
-      <span></span><button data-d="0,-1">▲</button><span></span>
-      <button data-d="-1,0">◀</button><button data-d="0,1">▼</button><button data-d="1,0">▶</button>
-    </div>
-    <div class="row">
-      <button id="newBtn">New game</button>
-      <button id="cheatBtn">Cheat: show map</button>
-    </div>
-  </div>
-</div>
-
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f1ec;--fg:#1d2a5c;--btn:#fff;--bd:#b9c3dd}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#20232d;--fg:#dfe4f5;--btn:#2c3040;--bd:#4a5170}}
+:root[data-theme="dark"]{--bg:#20232d;--fg:#dfe4f5;--btn:#2c3040;--bd:#4a5170}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px}
+button{background:var(--btn);color:var(--fg);border:1.5px solid var(--bd);border-radius:8px;padding:5px 10px;font:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid #e8a900}
+#keys{display:flex;gap:6px;align-items:center;margin-left:auto}
+#keys i{width:16px;height:16px;border-radius:50%;display:inline-block;opacity:.25;border:2px solid var(--fg)}
+#wrap{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,42px);gap:4px}
+#pad button{padding:0;font-size:18px}
+#msg{min-height:1.4em;padding:5px 10px;font-size:15px}
+</style></head><body>
+<header>
+<button id="bNew">New game</button><button id="bIn">＋</button><button id="bOut">−</button>
+<button id="bMe">Center on me</button><button id="bFit">Fit all</button><button id="bCheat">Cheat: show map</button>
+<span id="keys"></span>
+</header>
+<div id="wrap"><canvas id="c"></canvas>
+<div id="pad"><span></span><button data-d="3">▲</button><span></span><button data-d="2">◀</button><button data-d="1">▼</button><button data-d="0">▶</button></div></div>
+<div id="msg"></div>
 <script>
-'use strict';
-// ---------- Constants ----------
-const N = 5;                 // board is N x N tiles
-const T = 44;                // tile size (px) on the main view
-const MT = 12;               // tile size (px) in miniatures
-const VIEW = 9;              // main view is 9 x 9 tiles
-const COLORS = ['#d63a3a', '#2f6fdb', '#2a9d4a'];   // key / door colours
-const KEYS = { ArrowRight:[1,0], ArrowLeft:[-1,0], ArrowDown:[0,1], ArrowUp:[0,-1] };
+// ===== Basics =====
+const N=5, INK='#1d2a5c';
+const DIRS=[[1,0],[0,1],[-1,0],[0,-1]];            // right, down, left, up
+const K=(x,y)=>x+','+y, EK=(x,y,d)=>x+','+y+','+d;  // tile key, edge key (d 0 = right side, 1 = bottom side)
+const P=k=>k.split(',').map(Number);
+const ek=(x,y,d)=>d==0?EK(x,y,0):d==1?EK(x,y,1):d==2?EK(x-1,y,0):EK(x,y-1,1); // edge in direction d
+const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const hs=(...v)=>v.reduce((h,n)=>Math.imul(h^(n|0),2654435761)+1013904223|0,7);
+const $=id=>document.getElementById(id), say=s=>$('msg').textContent=s;
 
-// ---------- Small helpers ----------
-const rnd = n => Math.floor(Math.random() * n);
-function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]];} return a; }
-const cellXY = c => ({ x: c % N, y: Math.floor(c / N) });
-const cellId = (x, y) => y * N + x;
-const edgeId = (a, b) => Math.min(a, b) + '-' + Math.max(a, b);   // edge between two cells
-function neighbors(c){
-  const {x,y} = cellXY(c), r = [];
-  if (x > 0) r.push(c-1); if (x < N-1) r.push(c+1);
-  if (y > 0) r.push(c-N); if (y < N-1) r.push(c+N);
-  return r;
-}
-
-// ---------- Labyrinth generation (spec section 10) ----------
-// Perfect maze by loop-erased random walks (Wilson's algorithm).
-function makeMaze(){
-  const inTree = Array(N*N).fill(false), next = Array(N*N).fill(-1), edges = new Set();
-  inTree[rnd(N*N)] = true;
-  for (let s = 0; s < N*N; s++){
-    let u = s;
-    while (!inTree[u]){ const nb = neighbors(u); next[u] = nb[rnd(nb.length)]; u = next[u]; }
-    u = s;
-    while (!inTree[u]){ edges.add(edgeId(u, next[u])); inTree[u] = true; u = next[u]; }
+// ===== Labyrinth generation (spec section 10) =====
+let board;
+const et=(x,y,d)=>inb(x+DIRS[d][0],y+DIRS[d][1])?(board.E.get(ek(x,y,d))||'F'):'W'; // true edge type: W, F, D0..D2
+function genOnce(){
+  const R=Math.random,E=new Map(),tree=new Set(),idx=(x,y)=>y*N+x;
+  const inT=new Set([idx(R()*N|0,R()*N|0)]);
+  for(let s=0;s<N*N;s++){                       // loop-erased random walks = perfect maze
+    if(inT.has(s))continue; const nxt={}; let c=s;
+    while(!inT.has(c)){const x=c%N,y=c/N|0;let d,nx,ny;do{d=R()*4|0;nx=x+DIRS[d][0];ny=y+DIRS[d][1]}while(!inb(nx,ny));nxt[c]=[idx(nx,ny),d];c=idx(nx,ny)}
+    c=s; while(!inT.has(c)){const x=c%N,y=c/N|0,[n,d]=nxt[c];tree.add(ek(x,y,d));inT.add(c);c=n}
   }
-  return edges;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)for(let d=0;d<2;d++)
+    if(inb(x+DIRS[d][0],y+DIRS[d][1])&&!tree.has(ek(x,y,d)))E.set(ek(x,y,d),'W'); // 16 walls
+  const nb=(c,block)=>{const x=c%N,y=c/N|0,r=[];for(let d=0;d<4;d++){const nx=x+DIRS[d][0],ny=y+DIRS[d][1];if(!inb(nx,ny))continue;const k=ek(x,y,d);if(E.get(k)=='W'||k==block)continue;r.push([idx(nx,ny),k])}return r};
+  const bfs=(s,block)=>{const D=new Map([[s,0]]),Pa=new Map(),q=[s];for(let i=0;i<q.length;i++)for(const[n,k]of nb(q[i],block))if(!D.has(n)){D.set(n,D.get(q[i])+1);Pa.set(n,[q[i],k]);q.push(n)}return{D,Pa}};
+  const start=idx(R()*N|0,R()*N|0),{D,Pa}=bfs(start);
+  const cand=[...D].filter(([c,d])=>c!=start&&d>=6&&nb(c).length==1).map(a=>a[0]);
+  if(!cand.length)return null;
+  const fin=cand[R()*cand.length|0], path=[];
+  for(let c=fin;c!=start;c=Pa.get(c)[0])path.push(Pa.get(c)[1]);   // bridges between start and finish
+  const sh=a=>a.sort(()=>R()-.5), doors=sh(path).slice(0,3), cols=sh([0,1,2]);
+  const T=[...Array(N)].map(()=>[...Array(N)].map(()=>({t:'empty'})));
+  const at=c=>T[c/N|0][c%N], used=new Set([start,fin]);
+  const pick=arr=>{const f=arr.filter(c=>!used.has(c));if(!f.length)return null;const c=f[R()*f.length|0];used.add(c);return c};
+  at(start).t='start'; at(fin).t='finish';
+  for(let i=0;i<3;i++){const c=pick([...bfs(start,doors[i]).D.keys()]);if(c==null)return null;Object.assign(at(c),{t:'key',c:cols[i]})} // key on start side
+  const all=[...Array(N*N).keys()], tele=[];
+  for(let i=0;i<3;i++){const c=pick(all);Object.assign(at(c),{t:'tele',n:i});tele.push({x:c%N,y:c/N|0})}
+  const ds=R()*3|0,ex=R()<.1?R()*3|0:-1; // random decoration set; 1 in 10 games one decoration becomes the set's extra
+  for(let i=0;i<3;i++)Object.assign(at(pick(all)),{t:'deco',s:ds,i:i==ex?3:i});
+  doors.forEach((k,i)=>E.set(k,'D'+cols[i]));
+  board={E,T,start:{x:start%N,y:start/N|0},finish:{x:fin%N,y:fin/N|0},tele};
+  return solvable()?board:null;
 }
-// Type of the boundary leaving cell (x,y) in direction (dx,dy): 'wall', 'free' or 'door0..2'.
-function edgeType(L, x, y, dx, dy){
-  const nx = x+dx, ny = y+dy;
-  if (nx<0 || ny<0 || nx>=N || ny>=N) return 'wall';     // outer edge acts as a wall
-  const k = edgeId(cellId(x,y), cellId(nx,ny));
-  if (L.doors.has(k)) return 'door' + L.doors.get(k);
-  return L.passages.has(k) ? 'free' : 'wall';
-}
-// Can the finish be reached (position + keys held, teleports included)?
-function solvable(L){
-  const seen = new Set(), stack = [[L.start, 0]];
-  seen.add(L.start + ',0');
-  while (stack.length){
-    const [c, mask] = stack.pop(), {x,y} = cellXY(c);
-    for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-      const t = edgeType(L, x, y, dx, dy);
-      if (t === 'wall') continue;
-      if (t[0] === 'd' && !((mask >> +t.slice(4)) & 1)) continue;
-      const n = cellId(x+dx, y+dy), tile = L.tiles[n];
-      if (n === L.finish) return true;
-      let nm = mask, nc = n;
-      if (tile.t === 'key') nm |= 1 << tile.c;
-      if (tile.t === 'tele') nc = L.teles[(tile.i + 1) % 3];   // landing does not trigger
-      const key = nc + ',' + nm;
-      if (!seen.has(key)){ seen.add(key); stack.push([nc, nm]); }
-    }
-  }
+function solvable(){ // search over (position, keys) including teleports
+  const b=board,seen=new Set(),q=[[b.start.x,b.start.y,0]];
+  for(let i=0;i<q.length;i++){const[x,y,m]=q[i];if(x==b.finish.x&&y==b.finish.y)return true;
+    for(let d=0;d<4;d++){const e=et(x,y,d);if(e=='W'||(e[0]=='D'&&!(m>>e[1]&1)))continue;
+      let nx=x+DIRS[d][0],ny=y+DIRS[d][1];const t=b.T[ny][nx];const m2=m|(t.t=='key'?1<<t.c:0);
+      if(t.t=='tele'){const l=b.tele[(t.n+1)%3];nx=l.x;ny=l.y}
+      const s=nx+','+ny+','+m2;if(!seen.has(s)){seen.add(s);q.push([nx,ny,m2])}}}
   return false;
 }
-function newLevel(){
-  for (;;){   // repeat until a solvable labyrinth is made
-    const passages = makeMaze(), start = rnd(N*N);
-    const treeN = c => neighbors(c).filter(n => passages.has(edgeId(c, n)));
-    // distances from start along the tree
-    const dist = Array(N*N).fill(-1), par = Array(N*N).fill(-1);
-    dist[start] = 0;
-    const q = [start];
-    while (q.length){ const c = q.shift(); for (const n of treeN(c)) if (dist[n] < 0){ dist[n]=dist[c]+1; par[n]=c; q.push(n); } }
-    // finish: dead end (one open side) at least 6 steps from start
-    const cands = [];
-    for (let c = 0; c < N*N; c++) if (c !== start && treeN(c).length === 1 && dist[c] >= 6) cands.push(c);
-    if (!cands.length) continue;
-    const finish = cands[rnd(cands.length)];
-    // doors: 3 edges on the path start -> finish (each is a bridge)
-    const path = [];
-    for (let c = finish; c !== start; c = par[c]) path.push([par[c], c]);
-    const picked = shuffle(path.slice()).slice(0, 3), cols = shuffle([0,1,2]);
-    const doors = new Map(); picked.forEach((e, j) => doors.set(edgeId(e[0], e[1]), cols[j]));
-    const used = new Set([start, finish]), keyCell = [];
-    let ok = true;
-    for (let j = 0; j < 3 && ok; j++){
-      // cells on the start side of door j
-      const side = new Set([start]), st = [start];
-      while (st.length){ const c = st.pop(); for (const n of treeN(c)) if (!side.has(n) && edgeId(c,n) !== edgeId(picked[j][0], picked[j][1])){ side.add(n); st.push(n); } }
-      const free = [...side].filter(c => !used.has(c));
-      if (!free.length){ ok = false; break; }
-      const c = free[rnd(free.length)]; used.add(c); keyCell[j] = [c, cols[j]];
-    }
-    if (!ok) continue;
-    const freeAll = () => shuffle([...Array(N*N).keys()].filter(c => !used.has(c)));
-    const teles = freeAll().slice(0, 3); teles.forEach(c => used.add(c));
-    const decos = freeAll().slice(0, 3); decos.forEach(c => used.add(c));
-    // true tiles
-    const tiles = Array.from({length: N*N}, () => ({ t: 'empty' }));
-    tiles[start] = { t: 'start' }; tiles[finish] = { t: 'finish' };
-    keyCell.forEach(([c, col]) => tiles[c] = { t: 'key', c: col });
-    teles.forEach((c, i) => tiles[c] = { t: 'tele', i });
-    decos.forEach((c, i) => tiles[c] = { t: 'deco', v: i });
-    const L = { passages, doors, start, finish, tiles, teles };
-    if (solvable(L)) return L;
-  }
-}
 
-// ---------- Game state ----------
-let G;                 // the true labyrinth
-let pos, center, p;    // true position; true cell of the frame centre; position relative to centre
-let K;                 // current knowledge {tiles, edges} in coordinates relative to the centre
-let keys;              // key colours held
-let pieces, jumps, nextId;  // saved maps, teleport jumps, next leaf id. The live map is K (K.ox, K.oy = its world position)
-let drag = null;       // map being dragged
-let cam, zoom;         // camera: world point in the middle of the screen, pixels per tile
-let cheat = false;
-
-// Frozen appearance of a true tile (what the player remembers)
-function frozen(a){
-  if (a.t === 'deco') return { t:'deco', v:a.v };
-  if (a.t === 'key')  return { t:'key', c:a.c, dim:false };
-  return { t: a.t };
-}
-function sameTile(a, b){
-  if (a.t !== b.t) return false;                 // any two teleports are equal
-  if (a.t === 'deco') return a.v === b.v;
-  if (a.t === 'key')  return a.c === b.c;        // collected key still counts as key
-  return true;
-}
-function edgeKey(x, y, dx, dy){   // canonical key of the boundary: "x,y,0" = right of tile, "x,y,1" = below tile
-  if (dx === 1)  return x + ',' + y + ',0';
-  if (dx === -1) return (x-1) + ',' + y + ',0';
-  if (dy === 1)  return x + ',' + y + ',1';
-  return x + ',' + (y-1) + ',1';
-}
-
+// ===== Game state =====
+// map: {o:{x,y} sheet position of local origin, tiles:Map, edges:Map, leaves:{id:{x,y}}, rec:merge record or null}
+let maps,arrows,live,keys,cam,drag=null,cheat=false,nextId=1,undoBtns=[],won=false;
+const liveMap=()=>maps.find(m=>m.leaves[live.leaf]);
+const lp=()=>({x:live.tx+live.off.x,y:live.ty+live.off.y});   // player position in live map coordinates
+const bbox=m=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k of m.tiles.keys()){const[x,y]=P(k);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return{x0:a+m.o.x,y0:b+m.o.y,x1:c+m.o.x+1,y1:d+m.o.y+1}};
 function newGame(){
-  G = newLevel();
-  pos = cellXY(G.start); center = { ...pos }; p = { x:0, y:0 };
-  K = { id: 1, tiles: { '0,0': frozen(G.tiles[G.start]) }, edges: {}, ox: 0, oy: 0, members: { 1: [0, 0] }, parts: null };
-  keys = new Set(); pieces = []; jumps = []; nextId = 2; drag = null; cam = { x: .5, y: .5 }; zoom = 44; anim = null;
-  say(''); renderAll();
+  let b=null;for(let i=0;i<500&&!b;i++)b=genOnce();
+  maps=[];arrows=[];keys=new Set();won=false;
+  makeLive({x:0,y:0},board.start.x,board.start.y);
+  cam={x:.5,y:.5,z:44,anim:null};updKeys();
+  say('Explore with the arrow keys. Teleports wipe your position: drag maps to merge them.');
+}
+function makeLive(o,tx,ty){
+  const id=nextId++;maps.push({o:{...o},tiles:new Map(),edges:new Map(),leaves:{[id]:{x:0,y:0}},rec:null});
+  live={leaf:id,tx,ty,off:{x:-tx,y:-ty}};see();
+}
+function appear(x,y){const t=board.T[y][x];return t.t=='key'?{t:'key',c:t.c}:t.t=='deco'?{t:'deco',i:t.i,s:t.s}:{t:t.t=='start'?'empty':t.t}} // start looks like any empty tile
+function see(){
+  const m=liveMap(),p=lp(),k=K(p.x,p.y);if(!m.tiles.has(k))m.tiles.set(k,appear(live.tx,live.ty));
+  const t=board.T[live.ty][live.tx];if(t.t=='key'){keys.add(t.c);m.tiles.get(k).taken=true;updKeys()}
+}
+function updKeys(){$('keys').innerHTML='Keys: '+[0,1,2].map(i=>`<b style="opacity:${keys.has(i)?1:.25}">${'I'.repeat(i+1)}</b>`).join(' ')} // key with 1, 2 or 3 teeth
+function move(d){
+  if(drag)return;const m=liveMap(),p=lp(),e=et(live.tx,live.ty,d),k=ek(p.x,p.y,d);
+  if(e=='W'||(e[0]=='D'&&!keys.has(+e[1]))){m.edges.set(k,e);if(e!='W')say('This door needs a key you do not have yet.');return}
+  m.edges.set(k,e);live.tx+=DIRS[d][0];live.ty+=DIRS[d][1];see();
+  const t=board.T[live.ty][live.tx];
+  if(t.t=='tele')teleport(t.n);else{follow();if(t.t=='finish'){won=true;say('★ You reached the finish! Press New game to play again.')}}
+}
+function sheetPos(){const m=liveMap(),p=lp();return{x:p.x+m.o.x+.5,y:p.y+m.o.y+.5}}
+function teleport(n){
+  const m=liveMap(),p=lp(),from=sheetPos(),L=live.leaf,lv=m.leaves[L];
+  m.tiles.get(K(p.x,p.y)).used=true;
+  const a={f:{L,x:p.x-lv.x,y:p.y-lv.y}};
+  // choose a free spot 6-10 tiles away (random direction; ignores the true jump)
+  const boxes=maps.map(bbox);let o=null;
+  for(let r=0;!o&&r<400;r++){const dist=6+Math.random()*4+(r/40|0),an=Math.random()*6.283;
+    const c={x:Math.round(from.x+Math.cos(an)*dist),y:Math.round(from.y+Math.sin(an)*dist)};
+    if(boxes.every(b=>c.x+5<b.x0||c.x-4>=b.x1||c.y+5<b.y0||c.y-4>=b.y1))o=c}
+  const l=board.tele[(n+1)%3];makeLive(o||{x:Math.round(from.x)+40,y:0},l.x,l.y);
+  a.t={L:live.leaf,x:0,y:0};arrows.push(a);
+  const s=sheetPos();glide(s.x,s.y,cam.z);say('Teleported! You are somewhere new on a blank sheet.');
 }
 
-// ---------- Moving (spec section 3) ----------
-function move(dx, dy){
-  const t = edgeType(G, pos.x, pos.y, dx, dy);
-  K.edges[edgeKey(p.x, p.y, dx, dy)] = t;                 // boundary becomes known either way
-  if (t === 'wall' || (t[0] === 'd' && !keys.has(+t.slice(4)))){ say('Blocked.'); renderAll(); return; }
-  pos = { x: pos.x+dx, y: pos.y+dy }; p = { x: p.x+dx, y: p.y+dy };
-  const tile = G.tiles[cellId(pos.x, pos.y)], pk = p.x + ',' + p.y, old = K.tiles[pk];
-  let a = frozen(tile);
-  if (old && old.used) a.used = true;
-  if (tile.t === 'key'){ keys.add(tile.c); a.dim = true; }   // dimmed once collected (hidden while standing on it)
-  K.tiles[pk] = a;
-  say(tile.t === 'finish' ? 'You reached the finish! Press New game to play again.' : '');
-  if (tile.t === 'tele') teleport(tile.i); else followPlayer();
-  renderAll();
+// ===== Merging (spec section 6) =====
+const same=(a,b)=>a.t==b.t&&(a.t!='key'||a.c==b.c)&&(a.t!='deco'||(a.i==b.i&&a.s==b.s));
+function check(A,B,k){
+  for(const[key,t]of A.tiles){const[x,y]=P(key),u=B.tiles.get(K(x+k.x,y+k.y));if(u&&!same(t,u))return 'A tile does not match the other map.'}
+  for(const[key,e]of A.edges){const[x,y,d]=P(key),u=B.edges.get(EK(x+k.x,y+k.y,d));if(u&&u!=e)return 'A wall, door or passage does not match.'}
+  const ks=new Set([...B.tiles.keys(),...[...A.tiles.keys()].map(s=>{const[x,y]=P(s);return K(x+k.x,y+k.y)})]);
+  const xs=[...ks].map(s=>P(s));const w=Math.max(...xs.map(a=>a[0]))-Math.min(...xs.map(a=>a[0]))+1,h=Math.max(...xs.map(a=>a[1]))-Math.min(...xs.map(a=>a[1]))+1;
+  return w>N||h>N?'The merged map would be larger than 5×5.':null;
+}
+const snap=m=>({o:{...m.o},tiles:new Map([...m.tiles].map(([a,b])=>[a,{...b}])),edges:new Map(m.edges),leaves:JSON.parse(JSON.stringify(m.leaves)),rec:m.rec});
+const shiftKey=(s,k)=>{const a=P(s);return K(a[0]+k.x,a[1]+k.y)}, shiftEK=(s,k)=>{const a=P(s);return EK(a[0]+k.x,a[1]+k.y,a[2])};
+function doMerge(A,B){
+  const k={x:A.o.x-B.o.x,y:A.o.y-B.o.y},side=A.leaves[live.leaf]?'A':B.leaves[live.leaf]?'B':null;
+  const rec={A:snap(A),B:snap(B),k,side};
+  const M={o:{...B.o},tiles:new Map(B.tiles),edges:new Map(B.edges),leaves:JSON.parse(JSON.stringify(B.leaves)),rec};
+  for(const[s,t]of A.tiles){const q=shiftKey(s,k),u=M.tiles.get(q);M.tiles.set(q,u?{...u,taken:u.taken||t.taken,used:u.used||t.used}:{...t})}
+  for(const[s,e]of A.edges)M.edges.set(shiftEK(s,k),e);
+  for(const id in A.leaves)M.leaves[id]={x:A.leaves[id].x+k.x,y:A.leaves[id].y+k.y};
+  if(side=='A'){live.off.x+=k.x;live.off.y+=k.y}
+  maps=maps.filter(m=>m!=A&&m!=B);maps.push(M);
+}
+function undo(M){
+  const r=M.rec,k=r.k,s={x:M.o.x-r.B.o.x,y:M.o.y-r.B.o.y};
+  const known=new Set([...r.B.tiles.keys(),...[...r.A.tiles.keys()].map(x=>shiftKey(x,k))]);
+  const knownE=new Set([...r.B.edges.keys(),...[...r.A.edges.keys()].map(x=>shiftEK(x,k))]);
+  const A=snap(r.A),B=snap(r.B);A.o={x:r.A.o.x+s.x,y:r.A.o.y+s.y};B.o={x:r.B.o.x+s.x,y:r.B.o.y+s.y};
+  if(r.side){ // live part keeps current data plus everything discovered since the merge
+    const P_=r.side=='A'?A:B,kk=r.side=='A'?{x:-k.x,y:-k.y}:{x:0,y:0};
+    for(const key of [...P_.tiles.keys()]){const cur=M.tiles.get(shiftKey(key,r.side=='A'?k:{x:0,y:0}));if(cur)P_.tiles.set(key,{...cur})}
+    for(const[key,t]of M.tiles)if(!known.has(key))P_.tiles.set(shiftKey(key,kk),{...t});
+    for(const[key,e]of M.edges)if(!knownE.has(key))P_.edges.set(shiftEK(key,kk),e);
+    if(r.side=='A'&&M.leaves[live.leaf]){live.off.x-=k.x;live.off.y-=k.y}
+  }
+  maps=maps.filter(m=>m!=M);maps.push(A,B);say('Merge undone.');
 }
 
-// Teleport: the live map stays behind as a piece; the new live frame starts on a blank spot
-function teleport(i){
-  K.tiles[p.x + ',' + p.y].used = true;
-  const old = K, off = old.members[old.id], from = { x: p.x - off[0], y: p.y - off[1] };   // jump start, in the old leaf's own coordinates
-  pieces.push(old);
-  const spot = pickSpot(), id = nextId++;
-  const c = G.teles[(i + 1) % 3];
-  pos = cellXY(c); center = { ...pos }; p = { x:0, y:0 };
-  K = { id, tiles: { '0,0': { t:'tele' } }, edges: {}, ox: spot.x, oy: spot.y, members: { [id]: [0, 0] }, parts: null };   // landing does not trigger the teleport
-  jumps.push({ fl: old.id, fx: from.x, fy: from.y, tl: id, tx: 0, ty: 0 });   // for the arrows (next step)
-  flyTo(K.ox + .5, K.oy + .5, 700);
-  say('Teleported! Your map stays behind as a piece of paper.');
+// ===== Drag and drop =====
+const mapAt=(x,y,ex)=>maps.find(m=>m!=ex&&m.tiles.has(K(x-m.o.x,y-m.o.y)));
+const overlaps=(A,O)=>{for(const s of A.tiles.keys()){const[x,y]=P(s);if(O.tiles.has(K(x+A.o.x-O.o.x,y+A.o.y-O.o.y)))return true}return false};
+function evalDrop(d,cell){
+  const A=d.m,tg=mapAt(cell.x,cell.y,A),ov=maps.filter(O=>O!=A&&overlaps(A,O));d.tg=tg;
+  if(tg){if(ov.some(O=>O!=tg)){d.st='red';d.why='The map would also touch a third map.';return}
+    const why=check(A,tg,{x:A.o.x-tg.o.x,y:A.o.y-tg.o.y});d.st=why?'red':'green';d.why=why||'Fits. Drop to merge.'}
+  else if(ov.length){d.st='red';d.why='Maps may not overlap without merging.'}else{d.st='gray';d.why=''}
+  say(d.why);
 }
 
-// ---------- Hand-drawn graphics: everything is generated at runtime (no image files) ----------
-const INK = '#1e2a48';
-// Seeded random numbers: the same tile or wall always gets the same wobble
-function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
-function rng(seed){
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+// ===== Camera =====
+const sx=x=>(x-cam.x)*cam.z+W/2, sy=y=>(y-cam.y)*cam.z+H/2;
+const toSheet=p=>({x:(p.x-W/2)/cam.z+cam.x,y:(p.y-H/2)/cam.z+cam.y});
+function glide(x,y,z){cam.anim={x0:cam.x,y0:cam.y,z0:cam.z,x1:x,y1:y,z1:z,t0:performance.now()}}
+function follow(){const s=sheetPos(),mx=W/2/cam.z-2,my=H/2/cam.z-2;
+  if(s.x-cam.x>mx)cam.x=s.x-mx;if(cam.x-s.x>mx)cam.x=s.x+mx;if(s.y-cam.y>my)cam.y=s.y-my;if(cam.y-s.y>my)cam.y=s.y+my}
+function zoomAt(f,p){const b=toSheet(p);cam.z=Math.max(12,Math.min(90,cam.z*f));cam.x=b.x-(p.x-W/2)/cam.z;cam.y=b.y-(p.y-H/2)/cam.z}
+function fitAll(){const bs=maps.map(bbox),x0=Math.min(...bs.map(b=>b.x0)),x1=Math.max(...bs.map(b=>b.x1)),y0=Math.min(...bs.map(b=>b.y0)),y1=Math.max(...bs.map(b=>b.y1));
+  glide((x0+x1)/2,(y0+y1)/2,Math.max(12,Math.min(90,Math.min(W/(x1-x0+2),H/(y1-y0+2)))))}
+
+// ===== Drawing =====
+const cv=$('c'),ctx=cv.getContext('2d');let W=1,H=1,DPR=1,paper;
+function resize(){DPR=devicePixelRatio||1;const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR}
+function makePaper(){ // rough notebook paper texture tile
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=rng(5);
+  g.fillStyle='#f1f0ec';g.fillRect(0,0,256,256);
+  for(let i=0;i<40;i++){const x=r()*256,y=r()*256,rad=20+r()*50,gr=g.createRadialGradient(x,y,0,x,y,rad);gr.addColorStop(0,r()<.5?'rgba(120,110,90,.05)':'rgba(255,255,255,.12)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(x-rad,y-rad,rad*2,rad*2)}
+  for(let i=0;i<1800;i++){g.fillStyle=`rgba(90,80,60,${r()*.07})`;g.fillRect(r()*256,r()*256,1,1)}
+  g.strokeStyle='rgba(110,100,80,.08)';for(let i=0;i<60;i++){const x=r()*256,y=r()*256;g.beginPath();g.moveTo(x,y);g.lineTo(x+r()*10-5,y+r()*10-5);g.stroke()}
+  paper=ctx.createPattern(c,'repeat');
 }
-// Wobbly polyline: points are pushed sideways by a smooth random wave; optional fill colour
-function wpoly(c, pts, closed, amp, seed, fill){
-  const r = rng(seed), p1 = r()*6, p2 = r()*6, m = closed ? pts.length : pts.length - 1;
-  let first = true;
-  c.beginPath();
-  for (let s = 0; s < m; s++){
-    const a = pts[s], b = pts[(s+1) % pts.length], len = Math.hypot(b[0]-a[0], b[1]-a[1]) || 1;
-    const nx = -(b[1]-a[1]) / len, ny = (b[0]-a[0]) / len, n = Math.max(3, Math.round(len / 6));
-    for (let i = s ? 1 : 0; i <= n; i++){
-      const t = i / n, o = amp * (Math.sin(t*4 + p1 + s)*.6 + Math.sin(t*9 + p2 + s)*.4);
-      const x = a[0] + (b[0]-a[0])*t + nx*o, y = a[1] + (b[1]-a[1])*t + ny*o;
-      if (first) c.moveTo(x, y); else c.lineTo(x, y);
-      first = false;
+function wavy(x1,y1,x2,y2,seed,col,w,passes){
+  const r=rng(seed),L=Math.hypot(x2-x1,y2-y1),n=Math.max(4,Math.round(L/7)),ux=(x2-x1)/L,uy=(y2-y1)/L,amp=Math.max(.5,cam.z*.022);
+  ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';
+  for(let p=0;p<passes;p++){const ph=r()*6;ctx.beginPath();
+    for(let i=0;i<=n;i++){const t=i/n,o=Math.sin(t*9.4+ph)*amp+(r()-.5)*amp*.8;const x=x1+(x2-x1)*t-uy*o,y=y1+(y2-y1)*t+ux*o;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.stroke()}
+}
+function drawEdge(key,e,o){
+  const[x,y,d]=P(key),X=x+o.x,Y=y+o.y,z=cam.z;if(e=='F')return;
+  const a=d==0?[sx(X+1),sy(Y),sx(X+1),sy(Y+1)]:[sx(X),sy(Y+1),sx(X+1),sy(Y+1)],s=hs(X,Y,d);
+  if(e=='W')wavy(...a,s,INK,Math.max(1.2,z*.05),z>=40?2:1);
+  else{ // door: dotted line crossed by 1, 2 or 3 short strokes
+    const w=Math.max(1.4,z*.05);ctx.setLineDash([w*1.2,w*2]);wavy(...a,s,INK,w,1);ctx.setLineDash([]);
+    const n=+e[1]+1,mx=(a[0]+a[2])/2,my=(a[1]+a[3])/2,ux=(a[2]-a[0])/z,uy=(a[3]-a[1])/z;
+    for(let i=0;i<n;i++){const o=(i-(n-1)/2)*z*.13,cx=mx+ux*o,cy=my+uy*o;ctx.beginPath();ctx.moveTo(cx-uy*z*.11-ux*z*.03,cy+ux*z*.11-uy*z*.03);ctx.lineTo(cx+uy*z*.11+ux*z*.03,cy-ux*z*.11+uy*z*.03);ctx.stroke()}}
+}
+function drawTile(t,X,Y,under){
+  const z=cam.z,cx=sx(X+.5),cy=sy(Y+.5),r=rng(hs(X,Y,9)),small=z<30,lw=Math.max(.035,1.3/z);
+  ctx.save();ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=ctx.fillStyle=INK;
+  if(t.t=='start'){ctx.font=`bold ${z*.62}px "Segoe Print","Bradley Hand","Comic Sans MS",cursive`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('S',cx,cy+z*.03);ctx.restore();return}
+  if(t.t=='empty'){ctx.beginPath();ctx.arc(cx+(r()-.5)*z*.12,cy+(r()-.5)*z*.12,Math.max(1.5,z*.045),0,7);ctx.fill();ctx.restore();return}
+  ctx.translate(cx,cy);ctx.scale(z,z);ctx.lineWidth=lw;const pale=null; // no fills in drawings
+  const circ=(x,y,rad,f)=>{ctx.beginPath();ctx.arc(x,y,rad,0,7);if(f){ctx.fillStyle=f;ctx.fill()}ctx.stroke()};
+  const dot=(x,y,rad)=>{ctx.beginPath();ctx.arc(x,y,rad*.6,0,7);ctx.stroke()};
+  if(t.t=='finish'){ctx.lineWidth=lw*2;ctx.beginPath();ctx.moveTo(-.02,-.3);ctx.quadraticCurveTo(.04,-.12,0,.08);ctx.stroke();ctx.beginPath();ctx.arc(.01,.24,.025,0,7);ctx.stroke()} // exclamation mark
+  else if(t.t=='tele'){ctx.lineWidth=lw*1.4;ctx.beginPath();
+    if(small)ctx.arc(0,0,.2,0,7);else for(let a=0;a<=6.9;a+=.3){const q=.28+(r()-.5)*.05;a?ctx.lineTo(Math.cos(a)*q,Math.sin(a)*q):ctx.moveTo(q,0)}ctx.stroke();
     }
-  }
-  if (fill){ c.fillStyle = fill; c.fill(); }
-  c.stroke();
+  else if(t.t=='key'){ctx.globalAlpha=t.taken&&!under?.35:1;ctx.lineWidth=lw*1.6;
+    {const n=t.c+1;ctx.beginPath();ctx.arc(0,-.2,.135,0,7);ctx.moveTo(0,-.065);ctx.lineTo(0,.28);for(let i=0;i<n;i++){ctx.moveTo(0,.28-i*.09);ctx.lineTo(.11,.28-i*.09)}ctx.stroke()}} // vertical key: head on top, teeth at the bottom
+  else if(t.t=='deco'&&(t.s>0||t.i==3))decoNew(t,small);
+  else if(t.t=='deco'){
+    if(t.i==0){ // kitten
+      ctx.beginPath();ctx.moveTo(-.22,-.08);ctx.lineTo(-.2,-.3);ctx.lineTo(-.06,-.2);ctx.moveTo(.22,-.08);ctx.lineTo(.2,-.3);ctx.lineTo(.06,-.2);ctx.stroke();
+      circ(0,.02,.26,pale);dot(-.09,-.03,.03);dot(.09,-.03,.03);
+      if(!small){ctx.beginPath();ctx.arc(-.05,.1,.05,0,3.14);ctx.stroke();ctx.beginPath();ctx.arc(.05,.1,.05,0,3.14);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(-.2,.05);ctx.lineTo(-.34,.02);ctx.moveTo(-.2,.1);ctx.lineTo(-.34,.13);ctx.moveTo(.2,.05);ctx.lineTo(.34,.02);ctx.moveTo(.2,.1);ctx.lineTo(.34,.13);ctx.stroke()}}
+    else if(t.i==1){ // puppy
+      for(const s of[-1,1]){ctx.beginPath();ctx.ellipse(s*.25,-.02,.09,.17,s*.2,0,7);ctx.stroke()}
+      circ(0,0,.22,pale);dot(-.08,-.05,.03);dot(.08,-.05,.03);ctx.beginPath();ctx.ellipse(0,.07,.05,.03,0,0,7);ctx.stroke();
+      if(!small){ctx.beginPath();ctx.ellipse(0,.17,.04,.05,0,0,7);ctx.stroke()}}
+    else{ // bird
+      ctx.beginPath();ctx.ellipse(-.03,.05,.2,.14,-.2,0,7);ctx.stroke();circ(.17,-.1,.09);dot(.19,-.12,.025);
+      ctx.beginPath();ctx.moveTo(.25,-.12);ctx.lineTo(.34,-.08);ctx.lineTo(.25,-.05);ctx.closePath();ctx.stroke();
+      if(!small){ctx.beginPath();ctx.arc(-.06,.04,.08,3.4,6);ctx.stroke();ctx.beginPath();ctx.moveTo(-.03,.18);ctx.lineTo(-.03,.28);ctx.moveTo(.05,.17);ctx.lineTo(.05,.28);ctx.stroke()}}}
+  ctx.restore();
 }
-function ell(cx, cy, rx, ry, n){   // ellipse points, overshooting the start a little like a real pen
-  const pts = [];
-  for (let i = 0; i <= n + 1; i++){ const a = i / n * Math.PI * 2 + .5; pts.push([cx + Math.cos(a)*rx, cy + Math.sin(a)*ry]); }
-  return pts;
+// Decoration sets. Set 0: kitten, puppy, bird (+fish). Set 1: conifer, deciduous tree, shrub (+snag). Set 2: daisy, leaf, mushroom (+pine cone).
+// Drawn in tile units, outlines only.
+function decoNew(t,small){
+  const c=ctx,L=(...p)=>{c.beginPath();for(let i=0;i<p.length;i+=2)i?c.lineTo(p[i],p[i+1]):c.moveTo(p[i],p[i+1]);c.stroke()};
+  const O=(x,y,rx,ry,a)=>{c.beginPath();c.ellipse(x,y,rx,ry,a||0,0,7);c.stroke()};
+  const k=t.s*4+t.i;
+  if(k==3){O(-.04,0,.2,.12);L(.16,0,.3,-.1,.3,.1,.16,0);c.beginPath();c.arc(-.13,-.03,.018,0,7);c.stroke();if(!small){L(-.02,-.1,.04,0,-.02,.1);L(.06,-.05,.09,0,.06,.05)}}
+  else if(k==4){L(0,.18,0,.3);L(-.22,.18,0,-.02,.22,.18);L(-.17,.04,0,-.14,.17,.04);L(-.12,-.1,0,-.28,.12,-.1)}
+  else if(k==5){O(0,-.1,.22,.2);L(-.05,.3,-.04,.1);L(.05,.3,.04,.1);if(!small){L(-.04,.18,-.12,.08);L(.04,.14,.1,.04)}}
+  else if(k==6){for(const[x,y,r]of[[-.15,.12,.13],[0,.06,.15],[.15,.12,.13]]){c.beginPath();c.arc(x,y,r,3.14,6.28);c.stroke()}L(-.28,.12,-.28,.24,.28,.24,.28,.12);if(!small){L(0,.24,0,.3)}}
+  else if(k==7){c.lineWidth*=1.8;L(0,.3,-.02,-.1,.03,-.3);c.lineWidth/=1.8;L(-.01,.08,-.17,-.06,-.2,-.17);L(0,-.08,.15,-.2);if(!small)L(-.02,.2,.14,.1)}
+  else if(k==8){c.save();c.translate(0,-.08);for(let i=0;i<8;i++){const a=i*.785;O(Math.cos(a)*.16,Math.sin(a)*.16,.09,.04,a)}c.beginPath();c.arc(0,0,.05,0,7);c.stroke();c.restore();L(0,.1,.01,.3);if(!small)L(0,.22,.1,.16)}
+  else if(k==9){c.beginPath();c.moveTo(-.2,.22);c.quadraticCurveTo(-.2,-.25,.22,-.24);c.quadraticCurveTo(.2,.2,-.2,.22);c.stroke();L(-.2,.22,.12,-.14);if(!small){L(-.05,.07,-.12,-.05);L(.03,-.01,0,-.13)}}
+  else if(k==10){c.beginPath();c.arc(0,.02,.25,3.14,6.28);c.closePath();c.stroke();L(-.08,.02,-.07,.26,.07,.26,.08,.02);if(!small)for(const[x,y,r]of[[-.1,-.1,.03],[.06,-.14,.03],[.13,-.05,.02]]){c.beginPath();c.arc(x,y,r,0,7);c.stroke()}}
+  else if(k==11){O(0,.03,.13,.22);L(0,-.19,0,-.3);if(!small)for(const y of[-.1,.02,.14])L(-.08,y+.04,0,y-.03,.08,y+.04)}
 }
-function pen(c, col, w){ c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.lineJoin = 'round'; }
-
-// Notebook paper: gray-white, rough texture, pale blue grid. Drawn once and reused.
-let paper = null;
-function makePaper(size, cell){
-  const cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const c = cv.getContext('2d'), r = rng(12345);
-  c.fillStyle = '#e6e6e1'; c.fillRect(0, 0, size, size);
-  for (let i = 0; i < 400; i++){   // mottled blotches
-    c.fillStyle = 'rgba(' + (r() < .5 ? '255,255,255' : '120,120,110') + ',' + (.015 + r()*.025) + ')';
-    c.beginPath(); c.arc(r()*size, r()*size, 3 + r()*14, 0, 7); c.fill();
-  }
-  for (let i = 0; i < 9000; i++){   // grain
-    c.fillStyle = 'rgba(' + (r() < .5 ? '60,60,50' : '255,255,255') + ',' + (r()*.18) + ')';
-    c.fillRect(r()*size, r()*size, 1, r() < .2 ? 2 : 1);
-  }
-  pen(c, 'rgba(90,90,80,.13)', .6);   // paper fibres
-  for (let i = 0; i < 260; i++){
-    const x = r()*size, y = r()*size, a = r()*6.3, l = 4 + r()*10;
-    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a)*l, y + Math.sin(a)*l); c.stroke();
-  }
-  return cv;
+function cheatMap(m){ // the true board, drawn in the live map's frame
+  const tiles=new Map(),edges=new Map(),o=live.off;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const a=appear(x,y);if(a.t=='key')a.taken=keys.has(a.c);tiles.set(K(x+o.x,y+o.y),a);
+    for(let d=0;d<4;d++)edges.set(ek(x+o.x,y+o.y,d),et(x,y,d))}
+  return{o:m.o,tiles,edges};
 }
-
-// --- Icons (u = icon radius, w = pen width, sd = seed) ---
-function kitten(c, cx, cy, u, w, sd){
-  const A = Math.max(.3, u*.05), fur = '#ffd9a8'; pen(c, INK, w);
-  wpoly(c, [[cx-u*.95, cy-u*.1], [cx-u*.8, cy-u*1.25], [cx-u*.2, cy-u*.75]], true, A, sd+1, fur);   // ears
-  wpoly(c, [[cx+u*.95, cy-u*.1], [cx+u*.8, cy-u*1.25], [cx+u*.2, cy-u*.75]], true, A, sd+2, fur);
-  wpoly(c, ell(cx, cy, u, u*.85, 14), false, A, sd+3, fur);                                       // head
-  c.fillStyle = INK;
-  for (const s of [-1, 1]){ c.beginPath(); c.arc(cx + s*u*.4, cy - u*.1, Math.max(.8, u*.11), 0, 7); c.fill(); }
-  wpoly(c, [[cx-u*.12, cy+u*.12], [cx+u*.12, cy+u*.12], [cx, cy+u*.28]], true, A*.5, sd+4, '#f48fb1');   // nose
-  if (u > 8){
-    pen(c, INK, Math.max(.8, w*.6));
-    for (const s of [-1, 1]){
-      wpoly(c, [[cx, cy+u*.28], [cx, cy+u*.4], [cx + s*u*.13, cy+u*.55], [cx + s*u*.3, cy+u*.52], [cx + s*u*.42, cy+u*.38]], false, A*.3, sd+5+s);     // mouth
-      for (const k of [-1, 0, 1]) wpoly(c, [[cx + s*u*.5, cy+u*.25 + k*u*.14], [cx + s*u*1.35, cy+u*.15 + k*u*.3]], false, A*.4, sd+10+k+s*7);   // whiskers
-    }
-  }
+function drawMap(src,m,dragging){
+  for(const[k,e]of src.edges)drawEdge(k,e,src.o);
+  const p=lp(),isLive=m==liveMap();
+  for(const[k,t]of src.tiles){const[x,y]=P(k);drawTile(t,x+src.o.x,y+src.o.y,isLive&&x==p.x&&y==p.y)}
+  const b=bbox(src),x0=sx(b.x0),y0=sy(b.y0),x1=sx(b.x1),y1=sy(b.y1);
+  if(dragging){ctx.save();ctx.strokeStyle={gray:'rgba(120,120,120,.5)',green:'rgba(40,170,70,.85)',red:'rgba(220,50,50,.85)'}[drag.st];ctx.lineWidth=4;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=10;ctx.strokeRect(x0,y0,x1-x0,y1-y0);ctx.restore()}
+  if(m.rec){const bx=x1,by=y0;undoBtns.push({m,x:bx,y:by,r:11});ctx.save();ctx.beginPath();ctx.arc(bx,by,11,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.stroke();ctx.fillStyle=INK;ctx.font='15px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('↶',bx,by+1);ctx.restore()}
 }
-function puppy(c, cx, cy, u, w, sd){
-  const A = Math.max(.3, u*.05); pen(c, INK, w);
-  for (const s of [-1, 1]) wpoly(c, ell(cx + s*u*.95, cy + u*.05, u*.35, u*.7, 10), false, A, sd+s, '#b9855a');   // floppy ears
-  wpoly(c, ell(cx, cy, u*.95, u*.9, 14), false, A, sd+3, '#fff1d6');                                            // head
-  c.fillStyle = INK;
-  for (const s of [-1, 1]){ c.beginPath(); c.arc(cx + s*u*.4, cy - u*.2, Math.max(.8, u*.11), 0, 7); c.fill(); }
-  wpoly(c, ell(cx, cy + u*.2, u*.27, u*.18, 8), false, A*.4, sd+4, INK);                                        // big nose
-  if (u > 8){
-    pen(c, INK, Math.max(.8, w*.6));
-    wpoly(c, [[cx, cy+u*.38], [cx, cy+u*.55]], false, A*.4, sd+5);
-    wpoly(c, [[cx-u*.35, cy+u*.5], [cx, cy+u*.7], [cx+u*.35, cy+u*.5]], false, A*.4, sd+6);                    // smile
-    wpoly(c, ell(cx, cy+u*.8, u*.14, u*.18, 8), false, A*.3, sd+7, '#f48fb1');                                  // tongue
-  }
+function endPos(e){const m=maps.find(m=>m.leaves[e.L]);if(!m)return null;const l=m.leaves[e.L];return{x:e.x+l.x+m.o.x,y:e.y+l.y+m.o.y}}
+function drawArrows(){
+  const z=cam.z;ctx.strokeStyle=ctx.fillStyle='#8b4fc9';ctx.lineWidth=Math.max(1,z*.035);ctx.lineCap='round';
+  for(const a of arrows){const A=endPos(a.f),B=endPos(a.t);if(!A||!B)continue;
+    let x1=sx(A.x+.5),y1=sy(A.y+.5),x2=sx(B.x+.5),y2=sy(B.y+.5);
+    if(A.x==B.x&&A.y==B.y){ctx.beginPath();ctx.arc(x1+z*.3,y1-z*.3,z*.18,0,7);ctx.stroke();continue}
+    const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,g=Math.min(z*.32,L*.3);
+    x1+=ux*g;y1+=uy*g;x2-=ux*g;y2-=uy*g;const mx=(x1+x2)/2-uy*L*.2,my=(y1+y2)/2+ux*L*.2;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo(mx,my,x2,y2);ctx.stroke();
+    const h=Math.atan2(y2-my,x2-mx),s=Math.max(6,z*.2);ctx.beginPath();ctx.moveTo(x2,y2);ctx.lineTo(x2-Math.cos(h-.4)*s,y2-Math.sin(h-.4)*s);ctx.lineTo(x2-Math.cos(h+.4)*s,y2-Math.sin(h+.4)*s);ctx.closePath();ctx.fill()}
 }
-function bird(c, cx, cy, u, w, sd){
-  const A = Math.max(.3, u*.05), blue = '#8ccfe8'; pen(c, INK, w);
-  wpoly(c, [[cx-u*.8, cy+u*.2], [cx-u*1.45, cy-u*.15]], false, A, sd+1); wpoly(c, [[cx-u*.8, cy+u*.3], [cx-u*1.45, cy+u*.4]], false, A, sd+2);   // tail
-  wpoly(c, [[cx-u*.05, cy+u*.85], [cx-u*.05, cy+u*1.2]], false, A, sd+3); wpoly(c, [[cx+u*.3, cy+u*.8], [cx+u*.3, cy+u*1.2]], false, A, sd+4);   // legs
-  wpoly(c, ell(cx-u*.1, cy+u*.2, u*.9, u*.65, 14), false, A, sd+5, blue);                                       // body
-  wpoly(c, ell(cx+u*.6, cy-u*.5, u*.45, u*.45, 12), false, A, sd+6, blue);                                      // head
-  wpoly(c, [[cx+u*1.0, cy-u*.62], [cx+u*1.55, cy-u*.45], [cx+u*1.0, cy-u*.3]], true, A*.5, sd+7, '#ff9f43');    // beak
-  c.fillStyle = INK; c.beginPath(); c.arc(cx + u*.72, cy - u*.6, Math.max(.8, u*.1), 0, 7); c.fill();
-  if (u > 8) wpoly(c, [[cx-u*.55, cy+u*.1], [cx-u*.15, cy+u*.5], [cx+u*.3, cy+u*.15]], false, A*.5, sd+8);       // wing
-}
-
-function drawTile(c, S, x, y, a, standing, k){
-  const big = S >= 30, w = Math.max(1, S*.045), cx = x + S/2, cy = y + S/2, u = S*.27, sd = hash(k + a.t), A = Math.max(.3, u*.05);
-                    // uncovered tile = clean, warm paper
-  
-  if (a.t === 'empty'){ const r = rng(sd); c.fillStyle = INK; c.beginPath(); c.arc(cx + (r()-.5)*S*.14, cy + (r()-.5)*S*.14, big ? 2.2 : 1, 0, 7); c.fill(); }   // visited empty tile = pen dot
-  c.save();
-  if (a.t === 'key' && a.dim && !standing) c.globalAlpha = .3;
-  if (a.t === 'start'){
-    c.fillStyle = INK; c.font = 'bold ' + Math.round(S*.6) + 'px "Segoe Print","Bradley Hand","Comic Sans MS",cursive';
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('S', cx, cy + 1);
-  } else if (a.t === 'finish'){
-    pen(c, INK, w);
-    if (big){
-      const pts = []; for (let i = 0; i < 10; i++){ const ang = -Math.PI/2 + i*Math.PI/5, rad = i % 2 ? u*.5 : u*1.2; pts.push([cx + rad*Math.cos(ang), cy + rad*Math.sin(ang)]); }
-      wpoly(c, pts, true, A*.5, sd, '#f6c945');
-    } else wpoly(c, ell(cx, cy, u*.8, u*.8, 8), false, .2, sd, '#f6c945');
-  } else if (a.t === 'tele'){
-    pen(c, '#1a8f8f', w*1.2);
-    if (big){ const pts = []; for (let i = 0; i < 38; i++){ const ang = i*.5, rad = u*(.08 + i/38*.95); pts.push([cx + rad*Math.cos(ang), cy + rad*Math.sin(ang)]); } wpoly(c, pts, false, A*.4, sd); }
-    else wpoly(c, ell(cx, cy, u*.8, u*.8, 8), false, .2, sd);
-  } else if (a.t === 'deco'){
-    [kitten, puppy, bird][a.v](c, cx, cy, u, w, sd);
-  } else if (a.t === 'key'){
-    pen(c, INK, w);
-    if (big){
-      wpoly(c, ell(cx - u*.6, cy, u*.55, u*.55, 12), false, A, sd, COLORS[a.c]);
-      wpoly(c, ell(cx - u*.6, cy, u*.2, u*.2, 8), false, A*.3, sd+1);
-      wpoly(c, [[cx - u*.05, cy], [cx + u*1.2, cy]], false, A, sd+2);
-      wpoly(c, [[cx + u*.75, cy], [cx + u*.75, cy + u*.5]], false, A, sd+3);
-      wpoly(c, [[cx + u*1.2, cy], [cx + u*1.2, cy + u*.4]], false, A, sd+4);
-    } else wpoly(c, ell(cx, cy, u*.7, u*.7, 8), false, .2, sd, COLORS[a.c]);
-  }
-  c.restore();
-  if (a.used){   // teleport tile that was used to leave: orange outline
-    const lw = Math.max(2, S*.06);
-    pen(c, '#ff8c00', lw); wpoly(c, [[x+lw, y+lw], [x+S-lw, y+lw], [x+S-lw, y+S-lw], [x+lw, y+S-lw]], true, S*.02, sd + 3);
-  }
-}
-// Draws tiles and boundaries; tile (0,0) has its top-left corner at (ox, oy)
-function drawMap(c, S, ox, oy, tiles, edges, playerKey){
-  const big = S >= 30, A = big ? S*.045 : .5;
-  for (const k in tiles){
-    const [x, y] = k.split(',').map(Number);
-    drawTile(c, S, ox + x*S, oy + y*S, tiles[k], k === playerKey, k);
-  }
-  for (const k in edges){   // walls: ink lines, doors: coloured marker; both slightly wavy
-    const t = edges[k]; if (t === 'free') continue;
-    const [x, y, d] = k.split(',').map(Number), sd = hash(k);
-    const pts = d === 0 ? [[ox + (x+1)*S, oy + y*S], [ox + (x+1)*S, oy + (y+1)*S]] : [[ox + x*S, oy + (y+1)*S], [ox + (x+1)*S, oy + (y+1)*S]];
-    const col = t === 'wall' ? INK : COLORS[+t.slice(4)];
-    pen(c, col, t === 'wall' ? (big ? 3.2 : 1.4) : (big ? 5 : 2.4)); wpoly(c, pts, false, A, sd);
-    if (big){ pen(c, t === 'wall' ? 'rgba(30,42,72,.55)' : 'rgba(255,255,255,.35)', 1.4); wpoly(c, pts, false, A, sd + 7); }   // second pen pass
-  }
-  if (playerKey){   // yellow highlighter box, no icon, so decorations stay visible
-    const [x, y] = playerKey.split(',').map(Number), px = ox + x*S, py = oy + y*S, q = 4;
-    const box = [[px+q, py+q], [px+S-q, py+q], [px+S-q, py+S-q], [px+q, py+S-q]];
-    pen(c, 'rgba(90,68,0,.5)', 7); wpoly(c, box, true, 1, 5);
-    pen(c, '#ffd400', 4); wpoly(c, box, true, 1, 5);
-  }
-}
-// True board in coordinates relative to the frame centre (for the cheat view)
-function trueView(){
-  const tiles = {}, edges = {};
-  for (let c = 0; c < N*N; c++){
-    const {x, y} = cellXY(c), rx = x - center.x, ry = y - center.y;
-    const a = frozen(G.tiles[c]);
-    if (a.t === 'key') a.dim = keys.has(a.c);
-    tiles[rx + ',' + ry] = a;
-    edges[edgeKey(rx, ry, 1, 0)] = edgeType(G, x, y, 1, 0);
-    edges[edgeKey(rx, ry, 0, 1)] = edgeType(G, x, y, 0, 1);
-    if (x === 0) edges[edgeKey(rx, ry, -1, 0)] = 'wall';
-    if (y === 0) edges[edgeKey(rx, ry, 0, -1)] = 'wall';
-  }
-  return { tiles, edges };
-}
-function drawKeys(){
-  const el = document.getElementById('keys');
-  el.innerHTML = 'Keys: ' + ([...keys].sort().map(k => '<span class="sw" style="background:' + COLORS[k] + '"></span>').join('') || '–');
+function draw(){
+  if(cam.anim){const a=cam.anim,t=Math.min(1,(performance.now()-a.t0)/700),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    cam.x=a.x0+(a.x1-a.x0)*e;cam.y=a.y0+(a.y1-a.y0)*e;cam.z=a.z0+(a.z1-a.z0)*e;if(t>=1)cam.anim=null}
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle='#f1f0ec';ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate((-cam.x*cam.z)%256,(-cam.y*cam.z)%256);ctx.fillStyle=paper;ctx.fillRect(-256,-256,W+512,H+512);ctx.restore();
+  ctx.strokeStyle='rgba(110,150,210,.3)';ctx.lineWidth=1;ctx.beginPath();
+  for(let X=Math.floor(cam.x-W/2/cam.z);sx(X)<W;X++){ctx.moveTo(sx(X),0);ctx.lineTo(sx(X),H)}
+  for(let Y=Math.floor(cam.y-H/2/cam.z);sy(Y)<H;Y++){ctx.moveTo(0,sy(Y));ctx.lineTo(W,sy(Y))}ctx.stroke();
+  undoBtns=[];const lm=liveMap(),list=maps.filter(m=>!(drag&&drag.m==m));if(drag&&drag.m)list.push(drag.m);
+  for(const m of list)drawMap(cheat&&m==lm?cheatMap(m):m,m,drag&&drag.m==m);
+  drawArrows();
+  const s=sheetPos(),z=cam.z;ctx.fillStyle='rgba(255,226,0,.55)';ctx.strokeStyle='rgba(40,40,40,.6)';ctx.lineWidth=1;
+  ctx.fillRect(sx(s.x-.45),sy(s.y-.45),z*.9,z*.9);ctx.strokeRect(sx(s.x-.45),sy(s.y-.45),z*.9,z*.9);
+  requestAnimationFrame(draw);
 }
 
-// ---------- The world: one big sheet of paper with pan and zoom ----------
-// Every saved map ("piece") and the live frame K sit on this sheet. Positions are in tile units.
-// A piece is {tiles, edges, ox, oy (world position of its tile 0,0), members, parts}.
-const board = document.getElementById('board');
-let anim = null, paperPat = null, panning = null;
-const sx = wx => (wx - cam.x) * zoom + board.width / 2;     // world -> screen
-const sy = wy => (wy - cam.y) * zoom + board.height / 2;
-function bounds(m){
-  let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
-  for (const k in m.tiles){ const [x, y] = k.split(',').map(Number); a = Math.min(a,x); b = Math.min(b,y); c = Math.max(c,x); d = Math.max(d,y); }
-  return { minX:a, minY:b, w:c-a+1, h:d-b+1 };
-}
-// Find a blank place for the next landing tile. It never looks at the true jump, so it tells nothing about the board.
-function pickSpot(){
-  const boxes = pieces.map(q => { const b = bounds(q); return [q.ox + b.minX, q.oy + b.minY, q.ox + b.minX + b.w, q.oy + b.minY + b.h]; });
-  for (let d = 6; d < 80; d++){
-    for (let n = 0; n < 24; n++){
-      const t = Math.round((Math.random()*2 - 1) * d), side = Math.floor(Math.random() * 4);
-      const x = K.ox + (side === 0 ? d : side === 1 ? -d : t), y = K.oy + (side === 2 ? d : side === 3 ? -d : t);
-      // the new frame may reach 4 tiles around its landing tile; keep 1 tile spare
-      if (boxes.every(b => x + 6 <= b[0] || x - 5 >= b[2] || y + 6 <= b[1] || y - 5 >= b[3])) return { x, y };
-    }
-  }
-  return { x: K.ox + 80, y: K.oy };
-}
-function drawPaper(c, W, H){
-  if (!paperPat) paperPat = c.createPattern(makePaper(512), 'repeat');
-  c.save(); c.translate((W/2 - cam.x*zoom) % 512, (H/2 - cam.y*zoom) % 512);
-  c.fillStyle = paperPat; c.fillRect(-512, -512, W + 1024, H + 1024); c.restore();
-}
-function drawGrid(c, W, H){   // pale blue grid: one cell = one tile
-  const big = zoom >= 30;
-  const x0 = Math.floor(cam.x - W/zoom/2), x1 = Math.ceil(cam.x + W/zoom/2), y0 = Math.floor(cam.y - H/zoom/2), y1 = Math.ceil(cam.y + H/zoom/2);
-  for (let k = x0; k <= x1; k++){
-    const h = hash('v' + k); pen(c, 'rgba(105,150,215,' + (.35 + (h % 20)/100) + ')', 1);
-    if (big) wpoly(c, [[sx(k), 0], [sx(k), H]], false, .6, h); else { c.beginPath(); c.moveTo(sx(k), 0); c.lineTo(sx(k), H); c.stroke(); }
-  }
-  for (let k = y0; k <= y1; k++){
-    const h = hash('h' + k); pen(c, 'rgba(105,150,215,' + (.35 + (h % 20)/100) + ')', 1);
-    if (big) wpoly(c, [[0, sy(k)], [W, sy(k)]], false, .6, h); else { c.beginPath(); c.moveTo(0, sy(k)); c.lineTo(W, sy(k)); c.stroke(); }
-  }
-}
-const undoPos = o => { const b = bounds(o); return [sx(o.ox + b.minX + b.w) + 4, sy(o.oy + b.minY) - 4]; };   // ↶ button: top-right corner
-// ---------- Jump arrows ----------
-// World position of a tile given in a leaf's own coordinates; the leaf may now sit inside a merged map
-function leafPoint(id, x, y){
-  for (const o of [K, ...pieces]) if (o.members[id]) return [sx(o.ox + o.members[id][0] + x + .5), sy(o.oy + o.members[id][1] + y + .5)];
-  return null;
-}
-function head(c, x, y, dx, dy){   // small filled arrowhead with its tip at (x,y)
-  const a = Math.atan2(dy, dx), s = Math.max(6, zoom*.22);
-  c.beginPath(); c.moveTo(x, y); c.lineTo(x - s*Math.cos(a - .45), y - s*Math.sin(a - .45)); c.lineTo(x - s*Math.cos(a + .45), y - s*Math.sin(a + .45)); c.closePath(); c.fill();
-}
-// One thin purple curved arrow per teleport jump: from the used teleport tile to the landing tile
-function drawArrows(c){
-  const tr = zoom*.32;
-  c.fillStyle = c.strokeStyle = 'rgba(138,43,226,.85)'; c.lineWidth = Math.max(1.3, zoom*.04); c.lineCap = 'round';
-  for (const j of jumps){
-    const a = leafPoint(j.fl, j.fx, j.fy), b = leafPoint(j.tl, j.tx, j.ty); if (!a || !b) continue;
-    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    c.beginPath();
-    if (d < 1){   // both ends are the same tile: small loop
-      const z = zoom, r = z*.6, s = [a[0] - z*.2, a[1] - z*.3], e = [a[0] + z*.2, a[1] - z*.3];
-      c.moveTo(s[0], s[1]); c.bezierCurveTo(a[0] - r, a[1] - r*2, a[0] + r, a[1] - r*2, e[0], e[1]); c.stroke();
-      head(c, e[0], e[1], e[0] - (a[0] + r), e[1] - (a[1] - r*2));
-    } else {      // curved arrow, bowed sideways in proportion to its length
-      const cp = [(a[0] + b[0])/2 - (b[1] - a[1])*.25, (a[1] + b[1])/2 + (b[0] - a[0])*.25];
-      const u1 = Math.hypot(cp[0] - a[0], cp[1] - a[1]), u2 = Math.hypot(b[0] - cp[0], b[1] - cp[1]);
-      const sp = [a[0] + (cp[0] - a[0])/u1*tr, a[1] + (cp[1] - a[1])/u1*tr], ep = [b[0] - (b[0] - cp[0])/u2*tr, b[1] - (b[1] - cp[1])/u2*tr];
-      c.moveTo(sp[0], sp[1]); c.quadraticCurveTo(cp[0], cp[1], ep[0], ep[1]); c.stroke();
-      head(c, ep[0], ep[1], b[0] - cp[0], b[1] - cp[1]);
-    }
-  }
-}
-function render(){
-  const c = board.getContext('2d'), W = board.width, H = board.height, tv = cheat ? trueView() : null;
-  drawPaper(c, W, H); drawGrid(c, W, H);
-  const items = [...pieces, K].filter(o => !drag || o !== drag.obj);
-  if (drag) items.push(drag.obj);                          // the piece being dragged is drawn on top
-  for (const o of items){
-    if (drag && o === drag.obj){   // soft outline while dragging: green = can merge, red = conflict
-      const b = bounds(o), pad = zoom*.12, x = sx(o.ox + b.minX) - pad, y = sy(o.oy + b.minY) - pad, w = b.w*zoom + 2*pad, h = b.h*zoom + 2*pad;
-      const col = !drag.check ? '80,95,130' : drag.check.ok ? '42,157,74' : '214,58,58';
-      c.fillStyle = 'rgba(' + col + ',.13)'; c.fillRect(x, y, w, h);
-      pen(c, 'rgba(' + col + ',.8)', 2.5); wpoly(c, [[x, y], [x+w, y], [x+w, y+h], [x, y+h]], true, zoom*.03, 7);
-    }
-    const live = o === K, src = live && tv ? tv : o;
-    drawMap(c, zoom, sx(o.ox), sy(o.oy), src.tiles, src.edges, live ? p.x + ',' + p.y : null);
-  }
-  drawArrows(c);
-  for (const o of [K, ...pieces]) if (o.parts){   // ↶ undo button on merged maps
-    const [x, y] = undoPos(o);
-    c.fillStyle = '#fbf7ea'; pen(c, INK, 1.5); c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.stroke();
-    c.fillStyle = INK; c.font = 'bold 13px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('↶', x, y + 1);
-  }
-}
-// ---------- Camera ----------
-function flyTo(x, y, ms){ anim = { x0: cam.x, y0: cam.y, x1: x, y1: y, t0: performance.now(), ms }; requestAnimationFrame(step); }
-function step(now){
-  if (!anim) return;
-  const t = Math.min(1, (now - anim.t0) / anim.ms), e = t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
-  cam.x = anim.x0 + (anim.x1 - anim.x0)*e; cam.y = anim.y0 + (anim.y1 - anim.y0)*e;
-  render(); if (t < 1) requestAnimationFrame(step); else anim = null;
-}
-function followPlayer(){   // keep the player on screen while walking
-  const px = K.ox + p.x + .5, py = K.oy + p.y + .5, hw = board.width/zoom/2 - 1.5, hh = board.height/zoom/2 - 1.5;
-  if (Math.abs(px - cam.x) > hw) cam.x = px - Math.sign(px - cam.x)*hw;
-  if (Math.abs(py - cam.y) > hh) cam.y = py - Math.sign(py - cam.y)*hh;
-}
-function zoomAt(f, mx, my){   // zoom keeping the point under (mx,my) fixed
-  const W = board.width, H = board.height, wx = cam.x + (mx - W/2)/zoom, wy = cam.y + (my - H/2)/zoom;
-  zoom = Math.max(12, Math.min(90, zoom*f));
-  cam.x = wx - (mx - W/2)/zoom; cam.y = wy - (my - H/2)/zoom; render();
-}
-function fitAll(){
-  let a = 1e9, b = 1e9, c2 = -1e9, d = -1e9;
-  for (const q of [...pieces, K]){ const bd = bounds(q); a = Math.min(a, q.ox+bd.minX); b = Math.min(b, q.oy+bd.minY); c2 = Math.max(c2, q.ox+bd.minX+bd.w); d = Math.max(d, q.oy+bd.minY+bd.h); }
-  zoom = Math.max(12, Math.min(60, Math.min(board.width/(c2-a+2), board.height/(d-b+2))));
-  anim = null; cam.x = (a + c2)/2; cam.y = (b + d)/2; render();
-}
-
-// ---------- Merging maps by dragging (spec section 6) ----------
-// Check whether map A (already placed where it was dropped) can merge with map B.
-// The result keeps the frame of the live map if one is involved, otherwise of B (the target).
-function mergeCheck(A, B){
-  const base = A === K ? A : B, other = base === A ? B : A, dx = other.ox - base.ox, dy = other.oy - base.oy;
-  const tiles = JSON.parse(JSON.stringify(base.tiles)), edges = { ...base.edges };
-  for (const k in other.tiles){
-    const [x, y] = k.split(',').map(Number), nk = (x+dx) + ',' + (y+dy), s = other.tiles[k], o = tiles[nk];
-    if (!o) tiles[nk] = { ...s };
-    else if (!sameTile(s, o)) return { ok: false, why: "Can't merge: the tiles don't match." };
-    else { o.dim = o.dim || s.dim; o.used = o.used || s.used; }
-  }
-  for (const k in other.edges){
-    const [x, y, d] = k.split(',').map(Number), nk = (x+dx) + ',' + (y+dy) + ',' + d;
-    if (edges[nk] && edges[nk] !== other.edges[k]) return { ok: false, why: "Can't merge: walls or doors don't match." };
-    edges[nk] = other.edges[k];
-  }
-  const bd = bounds({ tiles });
-  if (bd.w > N || bd.h > N) return { ok: false, why: "Can't merge: the result would be larger than 5×5." };
-  const members = { ...base.members };
-  for (const id in other.members) members[id] = [other.members[id][0] + dx, other.members[id][1] + dy];   // leaf positions, for the jump arrows
-  return { ok: true, res: { id: base.id, tiles, edges, members, ox: base.ox, oy: base.oy, parts: null } };
-}
-function doMerge(A, B, start){
-  const r = mergeCheck(A, B).res, Ao = { ...A, ox: start.x, oy: start.y };   // A as it was before dragging
-  if (A === K || B === K){          // live frame absorbs the other map and stays live
-    const other = A === K ? B : A;
-    r.pidx = pieces.indexOf(other); r.parts = A === K ? [Ao, B] : [{ ...K }, Ao];   // [live before, absorbed map]
-    r.snap = { t: new Set(Object.keys(r.tiles)), e: new Set(Object.keys(r.edges)) };
-    pieces.splice(r.pidx, 1); K = r;
-  } else {
-    const ia = pieces.indexOf(A), ib = pieces.indexOf(B);
-    r.parts = ia < ib ? [Ao, B] : [B, Ao];
-    pieces.splice(Math.max(ia, ib), 1); pieces.splice(Math.min(ia, ib), 1);
-    pieces.splice(ib > ia ? ib - 1 : ib, 0, r);              // merged map takes the target's place
-  }
-  say('Merged. Use ↶ next to it to undo.');
-}
-// Undo one specific merge (spec section 8)
-function undoMerge(o){
-  if (o === K){   // knowledge gained since the merge stays with the live frame
-    const [L0, P0] = K.parts, pk = p.x + ',' + p.y;
-    for (const k in K.tiles) if (!K.snap.t.has(k) || k === pk) L0.tiles[k] = K.tiles[k];
-    for (const k in K.edges) if (!K.snap.e.has(k)) L0.edges[k] = K.edges[k];
-    pieces.splice(Math.min(K.pidx, pieces.length), 0, P0); K = L0;
-  } else pieces.splice(pieces.indexOf(o), 1, ...o.parts);
-  say('Merge undone.'); followPlayer(); renderAll();
-}
-
-// ---------- Mouse / finger ----------
-const boardPos = e => { const r = board.getBoundingClientRect(); return [(e.clientX - r.left)*board.width/r.width, (e.clientY - r.top)*board.height/r.height]; };
-const toWorld = q => [cam.x + (q[0] - board.width/2)/zoom, cam.y + (q[1] - board.height/2)/zoom];
-// topmost map that knows the tile under a world point
-function hit(wx, wy, skip){
-  for (const o of [K, ...pieces.slice().reverse()])
-    if (o !== skip && o.tiles[(Math.floor(wx) - o.ox) + ',' + (Math.floor(wy) - o.oy)]) return o;
-  return null;
-}
-// Does map a lie on top of known tiles of any other map (except skip)?
-function overlaps(a, skip){
-  for (const o of [K, ...pieces]) if (o !== a && o !== skip)
-    for (const k in a.tiles){ const [x, y] = k.split(',').map(Number); if (o.tiles[(x + a.ox - o.ox) + ',' + (y + a.oy - o.oy)]) return true; }
-  return false;
-}
-board.addEventListener('pointerdown', e => {
-  anim = null; const q = boardPos(e), [wx, wy] = toWorld(q);
-  for (const o of [K, ...pieces]) if (o.parts){ const u = undoPos(o); if (Math.hypot(q[0]-u[0], q[1]-u[1]) <= 11){ undoMerge(o); return; } }
-  board.setPointerCapture(e.pointerId);
-  const o = hit(wx, wy, null);
-  if (o){   // grab a map by the tile under the cursor
-    drag = { obj: o, gx: Math.floor(wx) - o.ox, gy: Math.floor(wy) - o.oy, sx0: o.ox, sy0: o.oy, target: null, check: null };
-  } else { panning = { p: q, x: cam.x, y: cam.y }; board.style.cursor = 'grabbing'; }
-});
-board.addEventListener('pointermove', e => {
-  const q = boardPos(e), [wx, wy] = toWorld(q);
-  if (drag){   // the grabbed tile follows the cursor, snapped to the grid
-    drag.obj.ox = Math.floor(wx) - drag.gx; drag.obj.oy = Math.floor(wy) - drag.gy;
-    drag.target = hit(wx, wy, drag.obj); drag.check = drag.target ? mergeCheck(drag.obj, drag.target) : null;
-    if (overlaps(drag.obj, drag.target)) drag.check = { ok: false, why: "Can't place a map over another one without merging." };
-    say(!drag.check ? '' : drag.check.ok ? 'Release to merge.' : drag.check.why);
-    render();
-  } else if (panning){ cam.x = panning.x - (q[0] - panning.p[0])/zoom; cam.y = panning.y - (q[1] - panning.p[1])/zoom; render(); }
-});
-board.addEventListener('pointerup', () => {
-  panning = null; board.style.cursor = 'grab';
-  if (!drag) return;
-  const d = drag; drag = null;
-  if (d.target && d.check.ok) doMerge(d.obj, d.target, { x: d.sx0, y: d.sy0 });
-  else if (d.check){ d.obj.ox = d.sx0; d.obj.oy = d.sy0; say(d.check.why + ' The map went back.'); }
-  renderAll();
-});
-board.addEventListener('wheel', e => { e.preventDefault(); const q = boardPos(e); zoomAt(e.deltaY < 0 ? 1.15 : 1/1.15, q[0], q[1]); }, { passive: false });
-document.getElementById('zin').onclick = () => zoomAt(1.25, board.width/2, board.height/2);
-document.getElementById('zout').onclick = () => zoomAt(1/1.25, board.width/2, board.height/2);
-document.getElementById('fit').onclick = fitAll;
-document.getElementById('ctr').onclick = () => flyTo(K.ox + p.x + .5, K.oy + p.y + .5, 400);
-
-// ---------- UI glue ----------
-function say(t){ document.getElementById('msg').textContent = t; }
-function renderAll(){ drawKeys(); render(); }
-document.addEventListener('keydown', e => {
-  if (KEYS[e.key]){ e.preventDefault(); move(...KEYS[e.key]); }
-});
-document.getElementById('pad').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (b) move(...b.dataset.d.split(',').map(Number));
-});
-document.getElementById('newBtn').onclick = newGame;
-document.getElementById('cheatBtn').onclick = () => {
-  cheat = !cheat;
-  document.getElementById('cheatBtn').textContent = cheat ? 'Cheat: hide map' : 'Cheat: show map';
-  renderAll();
+// ===== Input =====
+const pt=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.onpointerdown=e=>{
+  cv.setPointerCapture(e.pointerId);const p=pt(e);
+  for(const b of undoBtns)if(Math.hypot(p.x-b.x,p.y-b.y)<=b.r){undo(b.m);return}
+  cam.anim=null;const s=toSheet(p),cx=Math.floor(s.x),cy=Math.floor(s.y),m=mapAt(cx,cy);
+  drag=m?{m,g:{x:cx-m.o.x,y:cy-m.o.y},orig:{...m.o},st:'gray',why:''}:{pan:true,x:p.x,y:p.y};
 };
-newGame();
-</script>
-</body>
-</html>
+cv.onpointermove=e=>{
+  if(!drag)return;const p=pt(e);
+  if(drag.pan){cam.x-=(p.x-drag.x)/cam.z;cam.y-=(p.y-drag.y)/cam.z;drag.x=p.x;drag.y=p.y;return}
+  const s=toSheet(p),cx=Math.floor(s.x),cy=Math.floor(s.y);drag.m.o={x:cx-drag.g.x,y:cy-drag.g.y};evalDrop(drag,{x:cx,y:cy});
+};
+cv.onpointerup=cv.onpointercancel=()=>{
+  if(!drag)return;const d=drag;drag=null;if(d.pan)return;
+  if(d.st=='green'){doMerge(d.m,d.tg);say('Maps merged. Use ↶ to undo.')}
+  else if(d.st=='red'){d.m.o=d.orig;say(d.why)}else say('');
+};
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.anim=null;zoomAt(e.deltaY<0?1.12:1/1.12,pt(e))},{passive:false});
+addEventListener('keydown',e=>{const d=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.key);if(d>=0){e.preventDefault();move(d)}});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>move(+b.dataset.d));
+$('bNew').onclick=newGame;
+$('bIn').onclick=()=>{cam.anim=null;zoomAt(1.2,{x:W/2,y:H/2})};$('bOut').onclick=()=>{cam.anim=null;zoomAt(1/1.2,{x:W/2,y:H/2})};
+$('bMe').onclick=()=>{const s=sheetPos();glide(s.x,s.y,cam.z)};$('bFit').onclick=fitAll;
+$('bCheat').onclick=()=>{cheat=!cheat;$('bCheat').textContent=cheat?'Cheat: hide map':'Cheat: show map'};
+addEventListener('resize',resize);
+resize();makePaper();newGame();draw();
+</script></body></html>
