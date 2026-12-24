@@ -1,5 +1,12 @@
 # Labyrinth game: specification
 
+Copyright (C) 2026 Alexander Serkov  
+SPDX-License-Identifier: GPL-2.0-only
+
+This specification (this file) is free to redistribute and modify under the terms of the GNU General Public License, version 2 only, as published by the Free Software Foundation. It is distributed without any warranty. See the LICENSE file. This license does not cover source code generated from this specification, including `labyrinth.html`.
+
+The design and content are by Alexander Serkov. The wording was drafted with Claude (Anthropic) under the author's direction.
+
 ## 1. Overview and technical form
 
 A single-screen logic game: a 5 x 5 labyrinth in which the player cannot see the whole map, does not know where they are on the board, and loses all map knowledge when teleported. The player keeps earlier knowledge as maps ("fragments") lying on one big board, and may try to merge them by hand.
