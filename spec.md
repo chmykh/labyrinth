@@ -140,7 +140,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 >
 > **Goal:** find the exit marked **!**. You don’t know where you are, so map the labyrinth as you go. Keys open doors: match the teeth to the strokes.
 >
-> **Size:** 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top. Hard games are rarely 4 × 6 or 6 × 4, which is not shown.
+> **Size:** usually 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top.
 >
 > **Teleports:** stepping onto one sends you to another, and you start a new map. A teleport always leads to the same place, except for one on Hard, which alternates between two.
 >
