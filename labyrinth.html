@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- (c) 2026 Alexander Serkov * GPL v2 * chmykh.ee * github.com/chmykh/labyrinth -->
+<!-- (c) 2026 Alexander Serkov * GPL v2 * github.com/chmykh/labyrinth -->
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Labyrinth</title>
@@ -26,47 +26,47 @@ button{background:var(--bt);color:var(--fg);border:1px solid var(--bd);border-ra
 <div id="btns"><button id="e1" title="Start a new easy game">Easy</button><button id="e2" title="Start a new medium game">Medium</button><button id="e3" title="Start a new hard game">Hard</button><button id="zi" title="Zoom in">＋</button><button id="zo" title="Zoom out">−</button><button id="cm" title="Center on me" aria-label="Center on me">◎</button><button id="fa" title="Fit all" aria-label="Fit all">⤢</button><button id="ch" title="Cheat: show/hide map">Cheat 👁︎</button><button id="hb" title="Game rules" aria-label="Game rules">?</button></div></div>
 <dialog id="help" aria-labelledby="ht"><h2 id="ht">How to play</h2>
 <p><b>Goal:</b> find the exit marked <b>!</b>. You don’t know where you are, so map the labyrinth as you go. Keys open doors: match the teeth to the strokes.</p>
-<p><b>Size:</b> 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top.</p>
+<p><b>Size:</b> 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top. Hard games are rarely 4 × 6 or 6 × 4, which is not shown.</p>
 <p><b>Teleports:</b> stepping onto one sends you to another, and you start a new map. A teleport always leads to the same place, except for one on Hard, which alternates between two.</p>
 <p><b>Landmarks:</b> animals, plants and mushrooms never move, and each appears only once. If two maps show the same one, it’s the same spot.</p>
 <p><b>Maps:</b> drag a map and drop it onto another to merge them. A merge with no conflicts may still be wrong; ↶ undoes it.</p>
 <form method="dialog"><button>Close</button></form>
-<footer>(c) 2026 Alexander Serkov * GPL v2 * <a href="https://chmykh.ee" target="_blank" rel="noopener">chmykh.ee</a> * <a href="https://github.com/chmykh/labyrinth" target="_blank" rel="noopener">github.com/chmykh/labyrinth</a></footer></dialog>
+<footer>(c) 2026 Alexander Serkov * GPL v2 * <a href="https://github.com/chmykh/labyrinth" target="_blank" rel="noopener">github.com/chmykh/labyrinth</a></footer></dialog>
 <canvas id="c"></canvas><div id="foot"><div id="msg">Arrow keys move you. Drag a map onto another to merge them.</div><div id="stats"><span id="mv"></span><span id="tc"></span></div>
 <div id="pad"><span></span><button data-d="0">▲</button><span></span><button data-d="3">◀</button><button data-d="2">▼</button><button data-d="1">▶</button></div></div>
 <script>
 const $=i=>document.getElementById(i),cv=$('c'),ctx=cv.getContext('2d'),INK='#1a2a5c',D=[[0,-1],[1,0],[0,1],[-1,0]];
-let LV='easy',BN=5;const inb=(x,y)=>x>=0&&y>=0&&x<BN&&y<BN,ek=(x,y,d)=>d==0?x+','+y+',h':d==1?(x+1)+','+y+',v':d==2?x+','+(y+1)+',h':x+','+y+',v';
+let LV='easy',BW=5,BH=5,DEC;const inb=(x,y)=>x>=0&&y>=0&&x<BW&&y<BH,ek=(x,y,d)=>d==0?x+','+y+',h':d==1?(x+1)+','+y+',v':d==2?x+','+(y+1)+',h':x+','+y+',v';
 const rr=Math.random,pick=a=>a[rr()*a.length|0],shuf=a=>{for(let i=a.length;i>1;){const j=rr()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const rn=s=>{s=Math.sin(s*127.1+311.7)*43758.5453;return s-Math.floor(s)},hs=k=>{let h=7;for(const c of k)h=(h*31+c.charCodeAt(0))%100003;return h},cl=o=>JSON.parse(JSON.stringify(o));
-const nb=(i,d)=>{const x=i%BN,y=i/BN|0;return inb(x+D[d][0],y+D[d][1])?(y+D[d][1])*BN+x+D[d][0]:-1};
+const nb=(i,d)=>{const x=i%BW,y=i/BW|0;return inb(x+D[d][0],y+D[d][1])?(y+D[d][1])*BW+x+D[d][0]:-1};
 /* ---------- generation (section 10) ---------- */
 function cand(){
  const ed={},E=(x,y,d)=>inb(x+D[d][0],y+D[d][1])?ed[ek(x,y,d)]:'w',all=[];
- for(let y=0;y<BN;y++)for(let x=0;x<BN;x++){if(x<BN-1)all.push([x,y,1]);if(y<BN-1)all.push([x,y,2])}
+ for(let y=0;y<BH;y++)for(let x=0;x<BW;x++){if(x<BW-1)all.push([x,y,1]);if(y<BH-1)all.push([x,y,2])}
  all.forEach(([x,y,d])=>ed[ek(x,y,d)]='w');
- const inT=new Set([rr()*BN*BN|0]);
- for(const u of shuf([...Array(BN*BN).keys()])){if(inT.has(u))continue;const nx={};let v=u;
-  while(!inT.has(v)){const x=v%BN,y=v/BN|0,d=pick([0,1,2,3].filter(d=>inb(x+D[d][0],y+D[d][1])));nx[v]=d;v=(y+D[d][1])*BN+x+D[d][0]}
-  v=u;while(!inT.has(v)){inT.add(v);const x=v%BN,y=v/BN|0,d=nx[v];ed[ek(x,y,d)]='f';v=(y+D[d][1])*BN+x+D[d][0]}}
- const conn=(a,b,ex)=>{const s=new Set([a]),q=[a];while(q.length){const i=q.pop();for(let d=0;d<4;d++){const j=nb(i,d);if(j<0||s.has(j))continue;const k=ek(i%BN,i/BN|0,d);if(k===ex||ed[k]==='w')continue;s.add(j);q.push(j)}}return s.has(b)};
+ const inT=new Set([rr()*BW*BH|0]);
+ for(const u of shuf([...Array(BW*BH).keys()])){if(inT.has(u))continue;const nx={};let v=u;
+  while(!inT.has(v)){const x=v%BW,y=v/BW|0,d=pick([0,1,2,3].filter(d=>inb(x+D[d][0],y+D[d][1])));nx[v]=d;v=(y+D[d][1])*BW+x+D[d][0]}
+  v=u;while(!inT.has(v)){inT.add(v);const x=v%BW,y=v/BW|0,d=nx[v];ed[ek(x,y,d)]='f';v=(y+D[d][1])*BW+x+D[d][0]}}
+ const conn=(a,b,ex)=>{const s=new Set([a]),q=[a];while(q.length){const i=q.pop();for(let d=0;d<4;d++){const j=nb(i,d);if(j<0||s.has(j))continue;const k=ek(i%BW,i/BW|0,d);if(k===ex||ed[k]==='w')continue;s.add(j);q.push(j)}}return s.has(b)};
  const doors=[],kinds=shuf([1,2,3]);
- shuf(all.filter(([x,y,d])=>ed[ek(x,y,d)]==='f')).slice(0,3).forEach(([x,y,d],i)=>{const k=ek(x,y,d);ed[k]=kinds[i];doors.push({a:y*BN+x,b:y*BN+x+(d==1?1:BN),key:k,kind:kinds[i]})});
- const touch=(px,py,self)=>px==0||py==0||px==BN||py==BN||[[px-1,py,'h'],[px,py,'h'],[px,py-1,'v'],[px,py,'v']].some(([x,y,t])=>{const k=x+','+y+','+t;return k!==self&&ed[k]==='w'});
+ shuf(all.filter(([x,y,d])=>ed[ek(x,y,d)]==='f')).slice(0,3).forEach(([x,y,d],i)=>{const k=ek(x,y,d);ed[k]=kinds[i];doors.push({a:y*BW+x,b:y*BW+x+(d==1?1:BW),key:k,kind:kinds[i]})});
+ const touch=(px,py,self)=>px==0||py==0||px==BW||py==BH||[[px-1,py,'h'],[px,py,'h'],[px,py-1,'v'],[px,py,'v']].some(([x,y,t])=>{const k=x+','+y+','+t;return k!==self&&ed[k]==='w'});
  for(let r=rr()<.5?1:2;r>0;r--){
   const cs=all.filter(([x,y,d])=>{const k=ek(x,y,d);if(ed[k]!=='w')return false;const[p,q]=d==1?[[x+1,y],[x+1,y+1]]:[[x,y+1],[x+1,y+1]];return touch(...p,k)&&touch(...q,k)});
   if(!cs.length)return null;
-  const[x,y,d]=pick(cs),k=ek(x,y,d),a=y*BN+x,b=a+(d==1?1:BN),before=new Set(doors.filter(o=>conn(o.a,o.b,o.key)).map(o=>o.key));
+  const[x,y,d]=pick(cs),k=ek(x,y,d),a=y*BW+x,b=a+(d==1?1:BW),before=new Set(doors.filter(o=>conn(o.a,o.b,o.key)).map(o=>o.key));
   ed[k]='f';const nw=doors.filter(o=>conn(o.a,o.b,o.key)&&!before.has(o.key));
   if(nw.length&&rr()<.5){const o=pick(nw);ed[k]=o.kind;doors.push({a,b,key:k,kind:o.kind})}}
- const pas=i=>[0,1,2,3].filter(d=>nb(i,d)>=0&&E(i%BN,i/BN|0,d)!=='w').length,pool=[...Array(BN*BN).keys()],tp=[];
+ const pas=i=>[0,1,2,3].filter(d=>nb(i,d)>=0&&E(i%BW,i/BW|0,d)!=='w').length,pool=[...Array(BW*BH).keys()],tp=[];
  while(tp.length<(LV=='easy'?3:6)){const w=pool.map(i=>2**(pas(i)-1)),s=w.reduce((a,b)=>a+b);let r=rr()*s,j=0;while(r>=w[j]){r-=w[j];j++}tp.push(pool.splice(j,1)[0])}
  let loops;if(LV=='easy')loops=[tp];else if(LV=='medium')loops=rr()<.5?[tp.slice(0,3),tp.slice(3)]:[tp.slice(0,2),tp.slice(2,4),tp.slice(4)];
  else loops=rr()<.5?[[tp[0],tp[1],tp[2]],[tp[0],tp[3],tp[4],tp[5]]]:rr()<.5?[[tp[0],tp[1]],[tp[0],tp[2]],tp.slice(3)]:[[tp[0],tp[1]],[tp[0],tp[2],tp[3]],tp.slice(4)];
  const nxt={},tg=[];let sn=-1;
  loops.forEach(l=>l.forEach((t,i)=>{const n=l[(i+1)%l.length];if(LV=='hard'&&t===tp[0]){sn=t;tg.push(n);nxt[t]=tg[0]}else nxt[t]=n}));
  const uf=[],f=i=>uf[i]==i?i:uf[i]=f(uf[i]),un=(a,b)=>uf[f(a)]=f(b);
- const mk=t=>{for(let i=0;i<BN*BN;i++)uf[i]=i;for(const[x,y,d]of all)if(ed[ek(x,y,d)]==='f'&&(t||!((y*BN+x in nxt)||(y*BN+x+(d==1?1:BN) in nxt))))un(y*BN+x,y*BN+x+(d==1?1:BN));if(t){for(const i in nxt)un(+i,nxt[i]);if(sn>=0)un(sn,tg[1])}return[...Array(BN*BN).keys()].map(f)};
+ const mk=t=>{for(let i=0;i<BW*BH;i++)uf[i]=i;for(const[x,y,d]of all)if(ed[ek(x,y,d)]==='f'&&(t||!((y*BW+x in nxt)||(y*BW+x+(d==1?1:BW) in nxt))))un(y*BW+x,y*BW+x+(d==1?1:BW));if(t){for(const i in nxt)un(+i,nxt[i]);if(sn>=0)un(sn,tg[1])}return[...Array(BW*BH).keys()].map(f)};
  const area=mk(1),sub=mk(0),grp={};area.forEach((r,i)=>(grp[r]=grp[r]||[]).push(i));
  const ars=Object.values(grp),isT=i=>i in nxt,A=ars.filter(a=>a.some(isT)).sort((a,b)=>b.length-a.length)[0];
  const oth=shuf(ars.filter(a=>a!==A)).sort((a,b)=>a.length-b.length);if(oth.length>3)return null;
@@ -76,7 +76,7 @@ function cand(){
  const place=(X,v)=>{const so=new Set(Object.keys(occ).map(i=>sub[i])),free=X.filter(i=>!isT(i)&&!(i in occ));if(!free.length)return false;let t;
   const dd=X!==A&&doors.filter(o=>X.includes(o.a)!==X.includes(o.b));
   if(dd&&dd.length==1){const o=dd[0],st=X.includes(o.a)?o.a:o.b,dist={[st]:0},q=[st];
-   while(q.length){const i=q.shift();for(let d=0;d<4;d++){const j=nb(i,d);if(j>=0&&!(j in dist)&&E(i%BN,i/BN|0,d)==='f'){dist[j]=dist[i]+1;q.push(j)}}}
+   while(q.length){const i=q.shift();for(let d=0;d<4;d++){const j=nb(i,d);if(j>=0&&!(j in dist)&&E(i%BW,i/BW|0,d)==='f'){dist[j]=dist[i]+1;q.push(j)}}}
    if(free.every(i=>i in dist)){const m=Math.max(...free.map(i=>dist[i]));t=pick(free.filter(i=>dist[i]==m))}}
   if(t==null){const e=free.filter(i=>!so.has(sub[i]));if(e.length){const sa=pick([...new Set(e.map(i=>sub[i]))]);t=pick(free.filter(i=>sub[i]==sa))}else t=pick(free)}
   occ[t]=v;return t};
@@ -84,38 +84,42 @@ function cand(){
  const kl=[];[B,C,Dd].forEach((X,i)=>{if(X)kl.push([opens[i],i==0?(C||A):i==1?(Dd||A):A])});
  shuf([1,2,3].filter(k=>!used.has(k))).forEach(k=>kl.push([k,A]));
  for(const[k,X]of kl)if(place(X,'k'+k)===false)return null;
- const set=rr()*3|0,ids=[0,1,2];if(rr()<.1)ids[rr()*3|0]=3;
- for(const i of ids)if(place([...Array(BN*BN).keys()],'d:'+set+':'+i)===false)return null;
- const app=[...Array(BN*BN)].map((_,i)=>isT(i)?'t':occ[i]||'e');
- for(const i in nxt){const op=[0,1,2,3].filter(d=>E(i%BN,i/BN|0,d)==='f');if(!op.length||op.every(d=>{const j=nb(+i,d);return j!==sn&&nxt[j]==i}))return null;if(op.length==1){const j=nb(+i,op[0]);if(j in nxt&&(nxt[j]==i||(j==sn&&tg[1]==i)))return null}}
+ const{set,ids}=DEC;
+ for(const i of ids)if(place([...Array(BW*BH).keys()],'d:'+set+':'+i)===false)return null;
+ const app=[...Array(BW*BH)].map((_,i)=>isT(i)?'t':occ[i]||'e');
+ for(const i in nxt){const op=[0,1,2,3].filter(d=>E(i%BW,i/BW|0,d)==='f');if(!op.length||op.every(d=>{const j=nb(+i,d);return j!==sn&&nxt[j]==i}))return null;if(op.length==1){const j=nb(+i,op[0]);if(j in nxt&&(nxt[j]==i||(j==sn&&tg[1]==i)))return null}}
  const par0=rr()<.5?0:1,solve=sk=>{const seen=new Set([start*32+par0]),q=[[start,0,par0]];while(q.length){const[p,m,pr]=q.pop();if(p==fin)return true;
-  for(let d=0;d<4;d++){const e=E(p%BN,p/BN|0,d);if(e==='w'||(typeof e=='number'&&!(m>>e&1)))continue;let t=nb(p,d);if(t<0)continue;let np=pr;if(t in nxt){if(t===sn){t=tg[pr];np=pr^1}else t=nxt[t]}let nm=m;const a=app[t];if(a[0]=='k'&&+a[1]!=sk)nm|=1<<a[1];const id=(t*16+nm)*2+np;if(!seen.has(id)){seen.add(id);q.push([t,nm,np])}}}return false};
+  for(let d=0;d<4;d++){const e=E(p%BW,p/BW|0,d);if(e==='w'||(typeof e=='number'&&!(m>>e&1)))continue;let t=nb(p,d);if(t<0)continue;let np=pr;if(t in nxt){if(t===sn){t=tg[pr];np=pr^1}else t=nxt[t]}let nm=m;const a=app[t];if(a[0]=='k'&&+a[1]!=sk)nm|=1<<a[1];const id=(t*16+nm)*2+np;if(!seen.has(id)){seen.add(id);q.push([t,nm,np])}}}return false};
  if(!solve(0)||[1,2,3].filter(k=>!solve(k)).length<2)return null;
  return{ed,app,start,fin,nxt,E,sn,tg,par:par0,loops}}
 const gen=()=>{for(;;){const g=cand();if(g)return g}};
 /* ---------- state ---------- */
 let G,maps,arrows,mask,P,live,cam={x:0,y:0,z:44},cheat=false,anim,drag,pan,W=0,H=0,btns=[],won=false,NID=0,moves=0,jumps=0;const nid=()=>++NID;
-const RM=['','I','II','III'],DM=[[["You pet a kitten!","A kitten rubs against your leg.","Mew! A kitten!"],["A puppy licks your hand!","You scratch a puppy behind the ears.","Woof! A puppy wags its tail."],["A bird flutters away.","Tweet! A bird hops past.","You startle a bird."],["Oops, a fish out of water!","A fish flops in the grass.","You admire a fish."]],[["You bump into a spruce tree.","A spruce tree smells of resin.","Ouch, a spruce tree!"],["You pat a leafy tree.","You bump a leafy tree.","Rustling leaves above you."],["You push through a shrub.","A shrub scratches your sleeve.","You brush past a shrub."],["You bump a dead tree.","A bare snag creaks.","You stub your toe on a snag."]],[["You smell a daisy.","A daisy! She loves me, she loves me not...","You almost step on a daisy."],["A leaf crunches underfoot.","You pick up a leaf, then drop it.","A leaf drifts past."],["Oops, a shroom!","You wisely leave the mushroom alone.","A mushroom with a spotty cap."],["You kick a forest nut.","A forest nut rolls away.","You almost pocket a forest nut."]]];
+const RM=['','I','II','III'],DM=[[["You pet a kitten!","A kitten rubs against your leg.","Mew! A kitten!"],["A puppy licks your hand!","You scratch a puppy behind the ears.","Woof! A puppy wags its tail."],["A bird flutters away.","Tweet! A bird hops past.","You startle a bird."],["Oops, a fish out of water!","A fish flops in the grass.","You admire a fish."]],[["You bump into a spruce tree.","A spruce tree smells of resin.","Ouch, a spruce tree!"],["You pat a leafy tree.","You bump a leafy tree.","Rustling leaves above you."],["You push through a shrub.","A shrub scratches your sleeve.","You brush past a shrub."],["You bump a dead tree.","A bare snag creaks.","You stub your toe on a snag."]],[["You smell a daisy.","A daisy! She loves me, she loves me not...","You almost step on a daisy."],["A leaf crunches underfoot.","You pick up a leaf, then drop it.","A leaf drifts past."],["Oops, a shroom!","You wisely leave the mushroom alone.","A plump mushroom with a round cap."],["You kick a forest nut.","A forest nut rolls away.","You almost pocket a forest nut."]]];
 const SETS=[['kitten','puppy','bird','fish'],['conifer','decid','shrub','snag'],['daisy','leaf','mushroom','nut']];
 function msg(t){$('msg').textContent=t}
 function stats(){$('mv').textContent='Moves: '+moves;$('tc').textContent='Teleports: '+jumps}
 function inv(){$('inv').innerHTML='Keys:'+([1,2,3].filter(k=>mask>>k&1).map(k=>'<b>'+RM[k]+'</b>').join('')||' none')}
-function newGame(lv){LV=lv;BN=lv=='easy'&&rr()<.5?4:5;G=gen();G.ids={};G.loops.forEach((l,li)=>l.forEach((t,i)=>{const q=(i+1)+"'".repeat(li);G.ids[t]=G.ids[t]?G.ids[t]+'/'+q:q}));mask=0;arrows=[];won=false;moves=jumps=0;stats();const id=nid(),sx=G.start%BN,sy=G.start/BN|0;P={x:sx,y:sy};
- live={id,selfId:id,ox:0,oy:0,tiles:{'0,0':{a:'e'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-sx,-sy],undo:null};maps=[live];cam={x:.5,y:.5,z:44};anim=null;inv();$('lv').textContent=' · '+lv[0].toUpperCase()+lv.slice(1)+(lv=='easy'?', '+BN+' × '+BN:'');msg('New labyrinth. You are somewhere on it, but where?')}
+function roll(){const ids=[0,1,2],ex=rr()<.1;if(ex)ids[rr()*3|0]=3;
+ if(LV=='hard'){shuf(ids).sort((a,b)=>(b==3)-(a==3));ids.length=1+(rr()*3|0)}
+ DEC={set:rr()*3|0,ids};
+ if(LV=='hard'&&ex)[BW,BH]=rr()<.5?[4,6]:[6,4];else BW=BH=LV=='easy'&&rr()<.5?4:5}
+function newGame(lv){LV=lv;roll();G=gen();G.ids={};G.loops.forEach((l,li)=>l.forEach((t,i)=>{const q=(i+1)+"'".repeat(li);G.ids[t]=G.ids[t]?G.ids[t]+'/'+q:q}));mask=0;arrows=[];won=false;moves=jumps=0;stats();const id=nid(),sx=G.start%BW,sy=G.start/BW|0;P={x:sx,y:sy};
+ live={id,selfId:id,ox:0,oy:0,tiles:{'0,0':{a:'e'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-sx,-sy],undo:null};maps=[live];cam={x:.5,y:.5,z:44};anim=null;inv();$('lv').textContent=' · '+lv[0].toUpperCase()+lv.slice(1)+(lv=='easy'?', '+BW+' × '+BH:'');msg('New labyrinth. You are somewhere on it, but where?')}
 const bbox=m=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const k in m.tiles){const[x,y]=k.split(',').map(Number);a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return[a+m.ox,b+m.oy,c+m.ox,d+m.oy]};
 function spot(fx,fy){for(let n=0;;n++){const r=6+rr()*4+(n/12|0),a=rr()*6.283,cx=Math.round(fx+r*Math.cos(a)),cy=Math.round(fy+r*Math.sin(a));
  if(maps.every(m=>{const[a,b,c,d]=bbox(m);return c<cx-3||a>cx+3||d<cy-3||b>cy+3}))return[cx,cy]}}
 const ow=m=>m.own||(m.own={t:{},e:{}});
-function step(d){moves++;stats();const L=live,i=P.y*BN+P.x,e=G.E(P.x,P.y,d),k=ek(L.px,L.py,d);
+function step(d){moves++;stats();const L=live,i=P.y*BW+P.x,e=G.E(P.x,P.y,d),k=ek(L.px,L.py,d);
  if(e==='w'){ow(L).e[k]=L.edges[k]='w';return msg('A wall.')}
  if(typeof e=='number'&&!(mask>>e&1)){ow(L).e[k]=L.edges[k]=e;return msg('A locked door. It needs key '+RM[e]+' ('+e+(e==1?' tooth':' teeth')+').')}
  ow(L).e[k]=L.edges[k]=e;cheat=false;const pk=L.px+','+L.py;if(L.tiles[pk]&&L.tiles[pk].a[0]=='k')L.tiles[pk].dim=true;
- P.x+=D[d][0];P.y+=D[d][1];L.px+=D[d][0];L.py+=D[d][1];const ti=P.y*BN+P.x,a=G.app[ti];const had=a[0]=='k'&&(mask>>a[1]&1),kk=L.px+','+L.py,old=L.tiles[kk];L.tiles[kk]=old&&old.a[0]=='k'?(old.dim=false,old):{a:had&&LV!='easy'?'e':a};ow(L).t[kk]=L.tiles[kk].a;msg('');
+ P.x+=D[d][0];P.y+=D[d][1];L.px+=D[d][0];L.py+=D[d][1];const ti=P.y*BW+P.x,a=G.app[ti];const had=a[0]=='k'&&(mask>>a[1]&1),kk=L.px+','+L.py,old=L.tiles[kk];L.tiles[kk]=old&&old.a[0]=='k'?(old.dim=false,old):{a:had&&LV!='easy'?'e':a};ow(L).t[kk]=L.tiles[kk].a;msg('');
  if(a[0]=='k'&&!had){mask|=1<<a[1];inv();msg('You picked up key '+RM[a[1]]+' ('+a[1]+(a[1]==1?' tooth':' teeth')+').')}
  if(a[0]=='k'&&had)msg('You already have key '+RM[a[1]]+'.');if(a[0]=='d'){const q=a.split(':');msg(pick(DM[q[1]][q[2]]))}if(a=='f'){won=true;msg('You reached the finish! Start a new game to play again.')}
  if(a=='t'){jumps++;stats();let t2=G.nxt[ti];if(ti===G.sn){t2=G.tg[G.par];G.par^=1}const id=nid(),m0=L.members[L.selfId],[cx,cy]=spot(L.ox+L.px,L.oy+L.py);
-  const N={id,selfId:id,ox:cx,oy:cy,tiles:{'0,0':{a:'t'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-(t2%BN),-(t2/BN|0)],undo:null};
-  arrows.push({f:{id:L.selfId,x:L.px-m0[0],y:L.py-m0[1]},t:{id,x:0,y:0}});L.live=false;maps.push(N);live=N;P={x:t2%BN,y:t2/BN|0};glide(cx+.5,cy+.5);msg('Teleported! You lost your bearings.')}
+  const N={id,selfId:id,ox:cx,oy:cy,tiles:{'0,0':{a:'t'}},edges:{},members:{[id]:[0,0]},live:true,px:0,py:0,d:[-(t2%BW),-(t2/BW|0)],undo:null};
+  arrows.push({f:{id:L.selfId,x:L.px-m0[0],y:L.py-m0[1]},t:{id,x:0,y:0}});L.live=false;maps.push(N);live=N;P={x:t2%BW,y:t2/BW|0};glide(cx+.5,cy+.5);msg('Teleported! You lost your bearings.')}
  follow()}
 function glide(x,y){anim={x0:cam.x,y0:cam.y,x1:x,y1:y,t0:performance.now()}}
 function follow(){if(anim)return;const x=sx(live.ox+live.px+.5),y=sy(live.oy+live.py+.5),m=90;
@@ -125,7 +129,7 @@ const sx=w=>(w-cam.x)*cam.z+W/2,sy=w=>(w-cam.y)*cam.z+H/2,wx=s=>(s-W/2)/cam.z+ca
 function check(m,t){const sx=m.ox-t.ox,sy=m.oy-t.oy,eq=(a,b)=>a===b||(a=='t'&&b=='t')||(LV!='easy'&&((a[0]=='k'&&b=='e')||(a=='e'&&b[0]=='k')));
  for(const k in m.tiles){const[x,y]=k.split(',').map(Number),o=t.tiles[(x+sx)+','+(y+sy)];if(o&&!eq(o.a,m.tiles[k].a))return{ok:false,msg:'Conflict: two different tiles would overlap.'}}
  for(const k in m.edges){const[x,y,o]=k.split(','),v=t.edges[(+x+sx)+','+(+y+sy)+','+o];if(v!==undefined&&v!==m.edges[k])return{ok:false,msg:'Conflict: a wall, door or passage does not match.'}}
- const a=bbox(m),b=bbox(t);if(Math.max(a[2],b[2])-Math.min(a[0],b[0])>BN-1||Math.max(a[3],b[3])-Math.min(a[1],b[1])>BN-1)return{ok:false,msg:'The merged map would be larger than '+BN+' × '+BN+'.'};return{ok:true}}
+ const a=bbox(m),b=bbox(t);if(Math.max(a[2],b[2])-Math.min(a[0],b[0])>BW-1||Math.max(a[3],b[3])-Math.min(a[1],b[1])>BH-1)return{ok:false,msg:'The merged map would be larger than '+BW+' × '+BH+'.'};return{ok:true}}
 function evalDrop(m){const hits=new Set();
  for(const k in m.tiles){const[x,y]=k.split(',').map(Number);for(const o of maps)if(o!==m&&o.tiles[(x+m.ox-o.ox)+','+(y+m.oy-o.oy)])hits.add(o)}
  if(!hits.size)return{kind:'blank'};
@@ -169,12 +173,12 @@ function icon(a,z,s){const d=z>=30,A=(x,y,r,s0=0,e=7)=>{ctx.moveTo(x+r*Math.cos(
   case'bird':ell(0,.05,.25,.17);A(.2,-.12,.1);L(.3,-.13,.4,-.1,.3,-.08);L(-.25,.02,-.4,-.08,-.38,.1);L(-.04,.22,-.04,.34);L(.06,.22,.06,.34);if(d)A(-.02,.05,.1,3.4,5.6);break;
   case'fish':ell(0,0,.26,.15);L(-.24,0,-.4,-.13,-.4,.13,-.24,0);A(.14,-.03,.02);if(d)A(0,0,.08,-1,1);break;
   case'conifer':L(0,-.38,0,.38);for(const y of[-.25,-.05,.15]){L(0,y,-.22,y+.14);L(0,y,.22,y+.14)}break;
-  case'decid':A(0,-.3,.12);A(0,-.03,.15);L(0,.12,0,.38);break;
+  case'decid':{const P=(i,r)=>{const u=PI/2+i*PI/4;return[r*Math.cos(u),-.1+r*Math.sin(u)]};ctx.moveTo(...P(0,.25));for(let i=0;i<8;i++)ctx.quadraticCurveTo(...P(i+.5,.36),...P(i+1,.25));L(-.05,.17,-.05,.33,-.1,.38,.1,.38,.05,.33,.05,.17)}break;
   case'shrub':A(-.17,0,.13,PI/2,PI*1.5);A(0,-.12,.17,PI,2*PI);A(.17,0,.13,-PI/2,PI/2);L(-.17,.13,.17,.13);L(-.17,.13,-.07,.36);L(0,.13,0,.36);L(.17,.13,.07,.36);break;
   case'snag':L(0,.38,0,-.35);L(0,.05,-.2,-.12);L(0,-.1,.18,-.25);if(d)L(0,.2,.15,.08);break;
   case'daisy':for(let i=0;i<8;i++){const u=i*.785;A(.17*Math.cos(u),.17*Math.sin(u),.07)}A(0,0,.06);break;
   case'leaf':ctx.moveTo(-.3,.3);ctx.quadraticCurveTo(-.35,-.3,.3,-.3);ctx.quadraticCurveTo(.35,.3,-.3,.3);if(d)L(-.28,.28,.2,-.2);break;
-  case'mushroom':A(0,-.05,.28,PI,2*PI);L(-.28,-.05,.28,-.05);L(-.1,-.05,-.1,.3,.1,.3,.1,-.05);if(d){A(-.1,-.15,.03);A(.1,-.12,.03)}break;
+  case'mushroom':ctx.moveTo(-.31,.01);ctx.bezierCurveTo(-.33,-.43,.33,-.43,.31,.01);ctx.quadraticCurveTo(.29,.1,.14,.06);ctx.quadraticCurveTo(0,.03,-.14,.06);ctx.quadraticCurveTo(-.29,.1,-.31,.01);ctx.moveTo(-.1,.05);ctx.bezierCurveTo(-.1,.15,-.21,.2,-.17,.3);ctx.quadraticCurveTo(-.13,.38,0,.38);ctx.quadraticCurveTo(.13,.38,.17,.3);ctx.bezierCurveTo(.21,.2,.1,.15,.1,.05);if(d)A(-.03,-.08,.17,3.5,4.4);break;
   case'nut':ctx.moveTo(-.24,.04);ctx.bezierCurveTo(-.27,-.2,-.09,-.24,0,-.35);ctx.bezierCurveTo(.09,-.24,.27,-.2,.24,.04);if(d)L(-.3,.02,-.18,.11,-.09,.01,0,.11,.09,.01,.18,.11,.3,.02);else L(-.3,.02,.3,.02);ctx.moveTo(-.3,.02);ctx.bezierCurveTo(-.3,.41,.3,.41,.3,.02);break}}
  ctx.stroke()}
 function drawMap(m,cheatT){const z=cam.z;ctx.save();ctx.translate(sx(m.ox),sy(m.oy));ctx.scale(z,z);ctx.lineWidth=Math.max(1.3,z*.045)/z;ctx.strokeStyle=ctx.fillStyle=INK;ctx.lineCap=ctx.lineJoin='round';
@@ -183,8 +187,8 @@ function drawMap(m,cheatT){const z=cam.z;ctx.save();ctx.translate(sx(m.ox),sy(m.
  for(const k in m.tiles){const[x,y]=k.split(',').map(Number),t=m.tiles[k],s=hs(k);ctx.save();ctx.translate(x+.5,y+.5);
   if(t.a=='e'){ctx.beginPath();ctx.arc((rn(s)-.5)*.12,(rn(s+1)-.5)*.12,Math.max(.04,1.6/z),0,7);ctx.fill()}else{ctx.globalAlpha=t.dim?.35:1;icon(t.a,z,s);if(t.id&&z>=30){ctx.globalAlpha=1;ctx.scale(1/z,1/z);ctx.font='italic '+Math.round(z*.2)+'px Georgia,serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t.id,0,1)}}ctx.restore()}
  ctx.restore()}
-function truth(){const tiles={},edges={};for(let i=0;i<BN*BN;i++){const a=G.app[i];tiles[i%BN+','+(i/BN|0)]={a,id:G.ids[i],dim:a[0]=='k'&&(mask>>a[1]&1)&&i!=P.y*BN+P.x}}
- for(const k in G.ed)if(G.ed[k]!=='f')edges[k]=G.ed[k];for(let i=0;i<BN;i++){edges[ek(i,0,0)]='w';edges[ek(i,BN-1,2)]='w';edges[ek(0,i,3)]='w';edges[ek(BN-1,i,1)]='w'}
+function truth(){const tiles={},edges={};for(let i=0;i<BW*BH;i++){const a=G.app[i];tiles[i%BW+','+(i/BW|0)]={a,id:G.ids[i],dim:a[0]=='k'&&(mask>>a[1]&1)&&i!=P.y*BW+P.x}}
+ for(const k in G.ed)if(G.ed[k]!=='f')edges[k]=G.ed[k];for(let x=0;x<BW;x++){edges[ek(x,0,0)]='w';edges[ek(x,BH-1,2)]='w'}for(let y=0;y<BH;y++){edges[ek(0,y,3)]='w';edges[ek(BW-1,y,1)]='w'}
  return{ox:live.ox+live.d[0],oy:live.oy+live.d[1],tiles,edges,px:P.x,py:P.y,live:true}}
 function arrowEp(e){for(const m of maps){const o=m.members[e.id];if(o)return[m.ox+e.x+o[0]+.5,m.oy+e.y+o[1]+.5]}}
 function drawArrow(ar){const a=arrowEp(ar.f),b=arrowEp(ar.t);if(!a||!b)return;const z=cam.z;ctx.strokeStyle='#7a3fb5';ctx.lineWidth=Math.max(1.5,z*.035);ctx.beginPath();

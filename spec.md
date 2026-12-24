@@ -10,18 +10,18 @@ A single-screen logic game: a 5 x 5 labyrinth in which the player cannot see the
 
 ## 1a. Difficulty levels
 
-The level is chosen with the buttons Easy, Medium, Hard (section 9) and holds until the next game. Below, "board size" is 5, or 4 on easy when the 1/2 draw says so.
+The level is chosen with the buttons Easy, Medium, Hard (section 9) and holds until the next game. Below, "board size" is width × height: 5 × 5, or 4 × 4 on easy when the 1/2 draw says so, or 4 × 6 / 6 × 4 on hard (below).
 
-- **Easy.** Exactly 3 teleports in one loop (1→2→3→1). The board is 4 x 4 with probability 1/2, otherwise 5 x 5. A collected key stays on the map, dimmed, on every map (section 3). **The board size is shown to the player in the header** next to the level name (for example "Easy, 4 × 4"); on medium and hard the header shows only the level name, because the board is always 5 × 5.
+- **Easy.** Exactly 3 teleports in one loop (1→2→3→1). The board is 4 x 4 with probability 1/2, otherwise 5 x 5. A collected key stays on the map, dimmed, on every map (section 3). **The board size is shown to the player in the header** next to the level name (for example "Easy, 4 × 4"); on medium and hard the header shows only the level name (the hard board size is deliberately not shown).
 - **Medium.** 6 teleports; with equal probability two loops of 3, or three loops of 2 (in a loop of 2 the two teleports lead to each other). **Keys:** a key is shown when first collected and stays dimmed on that live map and later on that fragment. On any other map (a later live map or another fragment) a key that is already collected is not shown: entering its tile gives an ordinary pen dot there. A key tile and an empty tile count as **equal** when maps are compared for merging; a merged tile that is a key on one map and a dot on the other shows the key, dimmed.
-- **Hard.** Like medium, but one random teleport is **sneaky**: it belongs to two different loops, so there are 6 teleports in total, either two loops of 3 and 4 sharing the sneaky one, or three loops (2, 2 and 3) where the sneaky one is shared either by the two loops of 2 or by one loop of 2 and the loop of 3 (equal probability). It leads to one of two target tiles (the next teleport in each of its loops). The first target is chosen at random at game start, then the two targets **strictly alternate** on every use. Which target was used is not shown (the jump arrow shows only the jump made).
+- **Hard.** Like medium, but one random teleport is **sneaky**: it belongs to two different loops, so there are 6 teleports in total, either two loops of 3 and 4 sharing the sneaky one, or three loops (2, 2 and 3) where the sneaky one is shared either by the two loops of 2 or by one loop of 2 and the loop of 3 (equal probability). It leads to one of two target tiles (the next teleport in each of its loops). The first target is chosen at random at game start, then the two targets **strictly alternate** on every use. Which target was used is not shown (the jump arrow shows only the jump made). **Decorations:** 1, 2 or 3 (probability 1/3 each). If the extra decoration was rolled (section 2), it is always among those placed, and the board is 4 × 6 or 6 × 4 (width × height, 1/2 each).
 
 ## 2. Board and tiles
 
-- Board: 5 x 5 tiles (4 x 4 on easy with probability 1/2, see 1a). Everywhere below, "5" and "5 x 5" mean the board size.
+- Board: 5 x 5 tiles (other sizes on easy and hard, see 1a). Everywhere below, "5" and "5 x 5" mean the board size.
 - Tile types: empty; start; finish; teleport entry; decoration; collectable key.
 - **Start** is an empty tile with no mark at all; it is indistinguishable from an ordinary empty tile. **Finish** is an empty tile marked with a hand-drawn exclamation mark. A decoration only makes a tile visually distinct.
-- **Decoration sets.** There are three sets of three decorations. A random set is chosen on each New game, and all 3 decorations of that game come from it:
+- **Decoration sets.** There are three sets of three decorations. A random set is chosen on each New game, and all decorations of that game come from it (3; on hard 1 to 3, see 1a):
   - Set 1: kitten face (with a cheerful mouth shaped like ω, corners pointing up), puppy face, bird.
   - Set 2: coniferous tree, deciduous tree, shrub.
   - Set 3: daisy, leaf, mushroom.
@@ -29,8 +29,8 @@ The level is chosen with the buttons Easy, Medium, Hard (section 9) and holds un
   - All icons are very simplified, childish, hand drawn, outline only.
 - **Keys** come in 3 kinds, told apart by the number of teeth: one, two or three. A key tile holds one key.
 - Boundary between two adjacent tiles is one of: free passage; door; wall. A **door** is opened by the key with the same number of teeth.
-- Counts: 3 decorations, 3 keys (one, two and three teeth), 3 door kinds (one per key kind) on 3 to 5 door edges (a kind can appear on more than one edge, see section 10), teleports as set by the difficulty level (1a).
-- Walls: the generator starts from a perfect maze (16 walls on 5 x 5, 9 on 4 x 4) and removes 1 or 2. The removals create 1 or 2 loops.
+- Counts: 3 decorations (1 to 3 on hard), 3 keys (one, two and three teeth), 3 door kinds (one per key kind) on 3 to 5 door edges (a kind can appear on more than one edge, see section 10), teleports as set by the difficulty level (1a).
+- Walls: the generator starts from a perfect maze (16 walls on 5 x 5, 9 on 4 x 4) (15 on 4 x 6) and removes 1 or 2. The removals create 1 or 2 loops.
 
 ## 3. Player rules
 
@@ -77,7 +77,8 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
   - Key: drawn upright, head (ring, 1.5 times the size of the original) on top, shaft vertical, 1, 2 or 3 teeth at the bottom pointing right. A collected key is dimmed.
   - Decorations: see section 2 (three sets and extras).
     - **Conifer:** 7 straight strokes: one long vertical trunk, and 3 branches on each side, each pair symmetrical about the trunk, all branches of equal length, slanting **downward** and outward.
-    - **Deciduous tree:** symmetrical about the vertical axis, like the digit 8: a smaller loop on top of a larger loop, touching at one point, with a single straight trunk stroke below the loops, **at the center**.
+    - **Deciduous tree:** like the 🌳 symbol, in outline: a round, bushy crown with 8 bumps on a short, thick trunk that flares into a flat base.
+    - **Mushroom:** a boletus: a rounded, domed cap on a short stem that bulges at the bottom; no spots (a short highlight on the cap from 30 px).
     - **Forest nut:** a hazelnut: a rounded shell with a pointed tip, sitting in a cup-shaped husk with a zigzag rim (a straight rim below 30 px).
     - **Shrub:** a cloud outline (three bumps on top, a flat base) with three short strokes below it arranged like \ | /, converging downward. The strokes **start on the base line** of the cloud, so they touch it.
   - Below 30 px per tile a simpler drawing is used: teleport is a plain circle without wobble; decoration details (whiskers, wing, spots, veins, scales and similar) are omitted.
@@ -90,7 +91,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 - When the player teleports, the live map stays on the sheet as a fragment. Fragments are placed by the game (see 4) and can then be moved by the player anywhere on the sheet.
 - A map is stored as data, not an image: each tile stores a frozen appearance (finish, teleport, decoration + set + icon, key + tooth count, empty; the start is stored as empty); each boundary stores its type (wall, door kind, free, for crossed passages). Each map also remembers where its original maps ended up, so jump arrows stay attached after merges.
 - Maps are drawn at the board's zoom, like everything else (4a).
-- A map may be at most 5 x 5 tiles.
+- A map may be at most as wide and as tall as the board.
 
 ## 6. Merging maps (player-driven)
 
@@ -101,7 +102,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 - **No overlap without merging:** known tiles may lie on known tiles of another map only as part of a valid merge. Overlapping two or more other maps at once is rejected: the outline is red and the map jumps back.
 - Tile rule: a tile known in only one map is taken as is. A tile known in both must be equal. Equal means the same appearance; any two teleports are equal; a key must have the same tooth count, and a collected key still counts as a key (on medium and hard a key also equals an empty tile, see 1a); a decoration must be the same icon of the same set (an extra never equals a regular decoration). The start looks like an empty tile, so it matches an empty tile.
 - Boundary rule: a wall, door (of a given kind) or free passage known in one map merges only if the other has the same type or does not know that boundary.
-- If the result would be wider or taller than 5 tiles, the merge is rejected.
+- If the result would be wider or taller than the board, the merge is rejected.
 - Accepted: both maps are replaced by the merged map at the target's position. It can be dragged and merged again.
 - **Redraw after merge:** the wobble of walls and icons from the dragged map can change slightly after a merge (and back after undo). Accepted.
 - **The live map can be merged**, in either direction (drag an old map onto it or the live map onto an old map). The result stays the live map, keeps its frame, and the player keeps exploring inside it. **Explicit decision.** It makes teleports less punishing, which is accepted.
@@ -139,7 +140,7 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 >
 > **Goal:** find the exit marked **!**. You don’t know where you are, so map the labyrinth as you go. Keys open doors: match the teeth to the strokes.
 >
-> **Size:** 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top.
+> **Size:** 5 × 5 tiles. Easy games are sometimes 4 × 4, as shown at the top. Hard games are rarely 4 × 6 or 6 × 4, which is not shown.
 >
 > **Teleports:** stepping onto one sends you to another, and you start a new map. A teleport always leads to the same place, except for one on Hard, which alternates between two.
 >
@@ -147,9 +148,9 @@ Approach assessed and chosen: procedural drawing at runtime instead of pre-gener
 >
 > **Maps:** drag a map and drop it onto another to merge them. A merge with no conflicts may still be wrong; ↶ undoes it.
 
-**Author and license line (use verbatim):** `(c) 2026 Alexander Serkov * GPL v2 * chmykh.ee * github.com/chmykh/labyrinth`
+**Author and license line (use verbatim):** `(c) 2026 Alexander Serkov * GPL v2 * github.com/chmykh/labyrinth`
 
-It appears in two places in the HTML file: as a comment right after the doctype, and at the very bottom of the rules popup (small text, below the Close button). In the popup, `chmykh.ee` and `github.com/chmykh/labyrinth` are https links that open in a new tab; the visible text stays exactly as above.
+It appears in two places in the HTML file: as a comment right after the doctype, and at the very bottom of the rules popup (small text, below the Close button). In the popup, `github.com/chmykh/labyrinth` is an https link that opens in a new tab; the visible text stays exactly as above.
 
 ## 10. Labyrinth generation
 
@@ -169,7 +170,7 @@ Steps 1 to 7 build one candidate maze with plain random choices; step 8 accepts 
    - "The key that opens an area" is the kind of a door on the border of that area, using a kind that was not used for another area. If no such kind exists, the candidate is rejected.
    - **Position inside an area.** In an area other than A that has exactly one door on its border, the tile is the one farthest (by walking) from that door, ties random; this applies when all its free tiles can be reached on foot from the door. Otherwise the tile is random, preferring a sub-area that holds no start, finish or key yet: first a random such sub-area, then a random free tile in it, and any free tile if every sub-area is taken. Teleports do not count as occupying a sub-area, since they belong to none. Keys are placed in random order of kind. If an area has no free tile, the candidate is rejected.
    - No other conditions: the finish need not be a dead end, and there is no minimum distance between start and finish.
-7. **Decorations:** a random set is chosen; three random free tiles get its three decorations, preferring a sub-area that holds no start, finish, key, or decoration yet. **Effect:** in the final maze no sub-area holds both a key and a decoration as long as some sub-area holds none of start, finish, key and decoration. With probability 1/10 one of them (random) is replaced by the set's extra.
+7. **Decorations:** a random set is chosen; random free tiles get its decorations (their number and the extra are rolled once per game, before step 1, and kept when a candidate is rejected), preferring a sub-area that holds no start, finish, key, or decoration yet. **Effect:** in the final maze no sub-area holds both a key and a decoration as long as some sub-area holds none of start, finish, key and decoration. With probability 1/10 one of the set's three (random) is replaced by its extra; on hard the number is then cut to 1 to 3, never dropping the extra.
 8. **Acceptance.** The candidate is accepted only if all of the following hold:
    - The placement of step 6 worked.
    - **No dead-end lock:** a player landing on a teleport must not be able only to step onto teleports that send them back. Reject if (a) every free side of a teleport leads to a non-sneaky teleport whose next tile is this one (any number of free sides; e.g. two such neighbours of the sneaky teleport), or (b) the tile has exactly one free side and it leads to the sneaky teleport with this tile as one of its two targets. A sneaky neighbour does not count in (a) when there are other free sides, because its alternating target lets the player out.
@@ -177,20 +178,3 @@ Steps 1 to 7 build one candidate maze with plain random choices; step 8 accepts 
    - **Solvable:** a search over (position, keys held, next sneaky target), including teleports, finds the finish; the search starts from the randomly chosen first sneaky target.
    - **3 or 2 keys are needed:** for at least 2 keys, the finish cannot be reached when that key is ignored.
 
-## 11. Rejected or dropped ideas
-
-- Prim's algorithm was tried next to the chosen one and removed.
-- Pre-generated images for the graphics: rejected in favor of procedural drawing (see 4a).
-- Colored keys and doors (red, green, blue): replaced by tooth count (keys) and stroke count (doors).
-- Solution-first generator (a random winning walk is carved first, the rest of the maze is filled in around it): built and tested, rejected because its mazes looked unlike those drawn by a human.
-- Teleport weights 1, 2, 3, 4 (too flat) and 1, 2, 6, 16 (too steep): replaced by 1, 2, 4, 8.
-- Accepting unsolvable mazes and mazes in which no key is needed: replaced by rejection and regeneration (step 8 of section 10).
-- Counting teleports as "special tiles" when preferring empty sub-areas: dropped. Teleport tiles are not part of any sub-area at all (they act as separators), so they cannot occupy one.
-- 6 teleports in one cycle of 6: replaced by two cycles of 3 (areas end up almost the same either way).
-
-- Hard difficulty as "the key disappears when the player leaves": replaced by the medium/hard key rule in 1a.
-
-## 12. Working preferences of the author
-
-- Keep answers short (below one screen) unless elaboration is requested.
-- State assumptions after each version; make one change at a time.
